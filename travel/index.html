@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>旅行地图 · 北京</title>
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
@@ -23,6 +23,11 @@
 
     * {
       box-sizing: border-box;
+    }
+
+    html, body { touch-action: pan-x pan-y; }
+    @media (max-width: 1023px) {
+      body input, body select { font-size: 16px !important; }
     }
 
     body {
@@ -60,10 +65,32 @@
       border: none;
     }
 
+    .pin-cluster {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #214e49;
+      color: white;
+      font: 700 13px/1 system-ui, sans-serif;
+      border: 2px solid white;
+      box-shadow: 0 0 0 4px rgba(42,111,94,.2), 0 3px 8px #14282044;
+    }
+    .cluster-list { max-height: 36dvh; overflow-y: auto; }
+    .cluster-list button {
+      display: block;
+      padding: 10px 14px;
+      text-align: left;
+      width: 100%;
+      overflow-wrap: anywhere;
+      border-top: 1px solid var(--border);
+    }
+    .cluster-list button:hover { background: var(--bg-paper); }
     .pin-marker {
       position: relative;
-      width: 36px;
-      height: 36px;
+      width: 100%;
+      height: 100%;
       border-radius: 9999px;
       display: flex;
       align-items: center;
@@ -88,13 +115,13 @@
     }
 
     .pin-marker svg {
-      width: 18px;
-      height: 18px;
+      width: 60%;
+      height: 60%;
       stroke-width: 2.1;
     }
 
     .pin-marker.is-active {
-      transform: scale(1.22) translateY(-3px);
+      outline: 3px solid #1E242B;
       box-shadow: 0 8px 20px rgba(24, 24, 27, 0.36);
       z-index: 1000;
     }
@@ -125,7 +152,10 @@
 
     .pin-label {
       position: absolute;
-      top: 40px;
+      top: calc(100% + 8px);
+      max-width: min(156px, 42vw);
+      text-overflow: ellipsis;
+      overflow: hidden;
       left: 50%;
       transform: translateX(-50%);
       white-space: nowrap;
@@ -140,21 +170,18 @@
       pointer-events: none;
     }
 
-    .pin-marker.is-active .pin-label {
+    .custom-pin-wrap.is-active .pin-label {
       background: #1E242B;
       color: #ffffff;
       border-color: #1E242B;
     }
 
-    #map.is-zoomed-out .pin-marker:not(.is-active):not(.is-outlier) .pin-label {
-      opacity: 0;
-      transform: translateX(-50%) translateY(-2px);
-      transition: opacity 0.15s ease, transform 0.15s ease;
-    }
-
-    #map.is-zoomed-out .pin-marker:hover .pin-label {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
+    .custom-pin-wrap.is-active .pin-cluster { background: #1E242B; }
+    .custom-pin-wrap.is-active .pin-label { font-size: 12px; }
+    #map.zooming .pin-label, .leaflet-zoom-anim .pin-label { visibility: hidden; }
+    @media (max-width: 375px) {
+      #route-app-btn, #route-plan-btn { flex: 1 0 auto; font-size: 11px; }
+      #route-swap-btn { padding-inline: 6px; }
     }
 
     /* Leaflet Popup overrides */
@@ -184,13 +211,6 @@
     .leaflet-container a.amap-app-btn:hover,
     .leaflet-container a.amap-app-btn:visited {
       color: #ffffff !important;
-      text-decoration: none !important;
-    }
-
-    .leaflet-container a.amap-web-btn,
-    .leaflet-container a.amap-web-btn:hover,
-    .leaflet-container a.amap-web-btn:visited {
-      color: #1E242B !important;
       text-decoration: none !important;
     }
 
@@ -388,15 +408,8 @@
         <!-- Populated by JS -->
       </div>
 
-      <!-- Footer -->
-      <div class="px-3.5 py-2.5 bg-white border-t border-[#E6E0D4] flex items-center justify-between gap-2 shrink-0 text-xs">
-        <button id="restore-defaults-btn" type="button" class="hidden text-[#5C6672] hover:text-[#1E242B] hover:bg-[#F7F5F0] px-2 py-1 rounded-lg font-medium transition shrink-0">
-          恢复默认地点
-        </button>
-        <div id="footer-hint-text" class="text-[#5C6672] truncate">持有链接的朋友均可编辑</div>
-        <button id="reset-visited-btn" type="button" class="text-[#B83B2E] hover:bg-[#B83B2E]/10 px-2.5 py-1 rounded-lg font-medium transition shrink-0">
-          重置打卡
-        </button>
+      <div class="px-3.5 py-2.5 bg-white border-t border-[#E6E0D4] text-xs text-[#5C6672]">
+        持有链接的朋友均可编辑
       </div>
     </aside>
 
@@ -497,8 +510,8 @@
     <div class="bg-white w-full max-w-md rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
       <div class="flex items-center justify-between px-4 py-3 border-b border-[#E6E0D4] bg-[#F7F5F0] shrink-0">
         <div>
-          <h2 class="text-sm font-bold text-[#1E242B]">站内公交 / 地铁路线规划</h2>
-          <p class="text-[11px] text-[#5C6672]">高德官方实时路径规划 · 无需跳转 App</p>
+          <h2 class="text-sm font-bold text-[#1E242B]">公交 / 地铁路线规划</h2>
+          <p class="text-[11px] text-[#5C6672]">选择起终点，可在此查询或打开高德地图 App</p>
         </div>
         <button id="close-route-modal-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -520,7 +533,8 @@
           </div>
           <div class="flex items-center gap-2 pt-1">
             <button id="route-swap-btn" type="button" class="px-3 py-2 rounded-xl border border-[#E6E0D4] bg-white hover:bg-[#F7F5F0] text-[#1E242B] font-medium transition">⇅ 互换</button>
-            <button id="route-plan-btn" type="button" class="flex-1 py-2 rounded-xl bg-[#1677FF] hover:bg-[#0958D9] text-white font-semibold transition shadow-sm">查询公交/地铁路线</button>
+            <button id="route-plan-btn" type="button" class="flex-1 py-2 rounded-xl bg-[#1677FF] hover:bg-[#0958D9] text-white font-semibold transition shadow-sm">查询公交路线</button>
+            <a id="route-app-btn" class="flex-1 py-2 rounded-xl bg-[#1E242B] text-white font-semibold" style="text-align:center">高德 App 查询</a>
           </div>
         </div>
 
@@ -853,11 +867,8 @@
       if (!getAllPlaces().some(p => p.id === state.activeId)) state.activeId = null;
       gate.hidden = true;
       document.getElementById("trip").hidden = false;
-      const wasOpen = markerMap.get(state.activeId)?.isPopupOpen();
       renderAll(false);
-      syncRestoreButton();
-      if (wasOpen) markerMap.get(state.activeId)?.openPopup();
-      if (!routeModal.classList.contains("hidden")) populateRouteSelects();
+      if (!routeModal.classList.contains("hidden") || routeKey) populateRouteSelects();
       if (initial) {
         map.invalidateSize();
         TILE_LAYERS["gaode-street"].addTo(map);
@@ -920,17 +931,13 @@
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     }
 
-    function getAmapAppUrl(item) {
-      const name = encodeURIComponent(item.name);
-      if (isIOSDevice()) {
-        return `iosamap://path?sourceApplication=beijing_travel_map&dlat=${item.lat}&dlon=${item.lng}&dname=${name}&dev=0&t=1`;
-      }
-      return `amapuri://route/plan/?dlat=${item.lat}&dlon=${item.lng}&dname=${name}&dev=0&t=1`;
-    }
-
-    function getAmapTransitWebUrl(item) {
-      const dest = `${item.lng},${item.lat},${encodeURIComponent(item.name)}`;
-      return `https://uri.amap.com/navigation?to=${dest}&mode=bus&src=beijing_travel_map&coordinate=gaode&callnative=1`;
+    function getAmapAppUrl(dest, origin) {
+      const scheme = isIOSDevice() ? "iosamap://path" : "amapuri://route/plan/";
+      const start = origin
+        ? `&slat=${origin.lat}&slon=${origin.lng}&sname=${encodeURIComponent(origin.name)}`
+        : "";
+      return `${scheme}?sourceApplication=beijing_travel_map${start}` +
+        `&dlat=${dest.lat}&dlon=${dest.lng}&dname=${encodeURIComponent(dest.name)}&dev=0&t=1`;
     }
 
     const TILE_LAYERS = {
@@ -966,18 +973,10 @@
     });
     L.control.zoom({ position: "bottomright" }).addTo(map);
 
-
-    function syncZoomClass() {
-      const mapEl = document.getElementById("map");
-      if (!mapEl) return;
-      mapEl.classList.toggle("is-zoomed-out", map.getZoom() < 13);
-    }
-    map.on("zoomend", syncZoomClass);
-    syncZoomClass();
-
     const routeLayer = L.layerGroup().addTo(map);
     const markersLayer = L.layerGroup().addTo(map);
-    const markerMap = new Map();
+    const detailPopup = L.popup({ maxWidth: 292, offset: [0, -42] });
+    const clusterPopup = L.popup({ offset: [0, -40] });
 
     let toastTimer = null;
     function showToast(msg) {
@@ -1006,7 +1005,6 @@
       const color = CATEGORY_COLORS[item.category] || "#64748B";
       const isVisited = state.visited.has(item.id);
       const appUrl = getAmapAppUrl(item);
-      const webUrl = getAmapTransitWebUrl(item);
       const iconSvg = ICONS[item.icon] || ICONS.pin;
       const closedBadge = item.mondayClosed
         ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">周一闭馆</span>`
@@ -1053,14 +1051,6 @@
                   title="唤起高德 App 实时导航"
                 >
                   高德App
-                </a>
-                <a
-                  href="${webUrl}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="amap-web-btn py-2 px-2 rounded-lg text-[11px] font-medium bg-[#F7F5F0] border border-[#E6E0D4] text-[#1E242B] hover:bg-[#ECE7DC] transition shrink-0"
-                >
-                  网页
                 </a>
               </div>
               <div class="flex items-center gap-1.5">
@@ -1143,61 +1133,137 @@
       }
     }
 
+    // 按屏幕像素分组，平移时保持分组稳定。选中地点优先作为组的锚点。
+    function groupPlaces(places, zoom) {
+      const gap = zoom < 12 ? 46 : zoom < 15 ? 48 : 52;
+      const groups = [];
+      const ordered = [...places].sort((a, b) =>
+        Number(b.id === state.activeId) - Number(a.id === state.activeId));
+      for (const item of ordered) {
+        const point = map.project([item.lat, item.lng], zoom);
+        const near = groups.find(g =>
+          Math.abs(g.point.x - point.x) < gap && Math.abs(g.point.y - point.y) < gap);
+        if (near) near.items.push(item);
+        else groups.push({ point, items: [item] });
+      }
+      return groups;
+    }
+
+    function showPlacePopup(id) {
+      const item = getFilteredAttractions().find(p => p.id === id);
+      if (!item) return detailPopup.remove();
+      detailPopup.setLatLng([item.lat, item.lng]).setContent(buildPopupHtml(item)).openOn(map);
+    }
+
+    function expandCluster(items) {
+      map.closePopup();
+      const bounds = L.latLngBounds(items.map(p => [p.lat, p.lng]));
+      if (map.getZoom() < map.getMaxZoom()) {
+        const target = Math.min(map.getZoom() + 2, map.getBoundsZoom(bounds, false, [60, 90]));
+        map.flyTo(bounds.getCenter(), target, {duration: 0.45});
+        return;
+      }
+      // 同一建筑内的地点可能共用坐标，最大级别下改为逐项选择。
+      const content = document.createElement("div");
+      content.innerHTML = `<div class="bg-[#1E242B] text-white px-4 py-3">附近 ${items.length} 个地点</div>
+        <div class="cluster-list">${items.map(p =>
+          `<button type="button">${esc(p.name)}</button>`).join("")}</div>`;
+      content.querySelectorAll("button").forEach((btn, i) => {
+        btn.addEventListener("click", () => focusAttraction(items[i].id));
+      });
+      clusterPopup.setLatLng(bounds.getCenter()).setContent(content).openOn(map);
+    }
+
     function renderMap(filtered) {
       markersLayer.clearLayers();
-      markerMap.clear();
-
-      filtered.forEach((item) => {
+      const zoom = Math.round(map.getZoom());
+      const size = zoom < 12 ? 22 : zoom < 14 ? 28 : zoom < 16 ? 32 : 36;
+      for (const {items} of groupPlaces(filtered, zoom)) {
+        const item = items[0];
+        const active = state.activeId === item.id;
+        const visited = state.visited.has(item.id);
         const color = CATEGORY_COLORS[item.category] || "#64748B";
-        const isActive = state.activeId === item.id;
-        const isVisited = state.visited.has(item.id);
-        const isOutlier = ["shougang", "798", "sanlitun", "temple-of-heaven"].includes(item.id) || item.isCustom;
-        const iconSvg = ICONS[item.icon] || ICONS.pin;
-
+        const grouped = items.length > 1;
+        const diameter = grouped ? 34 : active ? 36 : size;
+        const title = grouped ? `附近 ${items.length} 个地点，点击展开` : item.name;
+        const symbol = grouped
+          ? `<div class="pin-cluster">${items.length}</div>`
+          : `<div class="pin-marker ${active ? "is-active" : ""} ${visited ? "is-visited" : ""}"
+                style="background:${color}; --pin-color:${color}">
+              ${ICONS[item.icon] || ICONS.pin}
+              ${visited ? '<span class="pin-visited-dot">✓</span>' : ""}
+            </div>`;
+        const label = !grouped || active ? `<span class="pin-label" hidden>${esc(item.name)}</span>` : "";
         const icon = L.divIcon({
-          className: "custom-pin-wrap",
-          html: `
-            <div class="pin-marker ${isActive ? "is-active" : ""} ${isVisited ? "is-visited" : ""} ${isOutlier ? "is-outlier" : ""}" style="background:${color}; --pin-color:${color};" title="${esc(item.name)}">
-              ${iconSvg}
-              ${isVisited ? `<span class="pin-visited-dot">✓</span>` : ""}
-              <span class="pin-label">${esc(item.name)}</span>
-            </div>
-          `,
-          iconSize: [36, 44],
-          iconAnchor: [18, 42],
-          popupAnchor: [0, -40]
+          className: "custom-pin-wrap" + (active ? " is-active" : ""),
+          html: symbol + label,
+          iconSize: [diameter, diameter],
+          iconAnchor: [diameter / 2, diameter + 5]
         });
-
-        const marker = L.marker([item.lat, item.lng], { icon })
-          .bindPopup(buildPopupHtml(item), { maxWidth: 292 })
+        const marker = L.marker([item.lat, item.lng], {icon, title, zIndexOffset: active ? 1000 : 0})
           .addTo(markersLayer);
-
+        marker.getElement().setAttribute("aria-label", title);
         marker.on("click", () => {
+          if (grouped) return expandCluster(items);
           state.activeId = item.id;
+          renderMap(filtered);
           renderCards(filtered);
-          highlightActiveMarker(item.id);
           scrollToCard(item.id);
+          showPlacePopup(item.id);
         });
+      }
+      scheduleLabels();
+    }
 
-        markerMap.set(item.id, marker);
+    // 先保留图标和浮动控件的空间，再用实际文字宽度尝试下、上、右、左。
+    function layoutLabels() {
+      const viewport = map.getContainer().getBoundingClientRect();
+      const pins = [...document.querySelectorAll("#map .custom-pin-wrap")];
+      const occupied = [...document.querySelectorAll(
+        "#map-wrapper > .absolute, #map .leaflet-control, #map .leaflet-popup"
+      )].map(el => el.getBoundingClientRect()).filter(r => r.width);
+      const entries = pins.map(pin => {
+        const rect = pin.getBoundingClientRect();
+        occupied.push(rect);
+        const label = pin.querySelector(".pin-label");
+        if (label) label.hidden = false;
+        return {rect, label};
+      }).filter(e => e.label);
+      const sizes = entries.map(e => e.label.getBoundingClientRect());
+      entries.forEach(({rect, label}, i) => {
+        const {width, height} = sizes[i];
+        const {left, top, right, bottom} = rect;
+        const x = (left + right - width) / 2;
+        const y = (top + bottom - height) / 2;
+        const candidates = [[x, bottom + 9], [x, top - height - 9],
+          [right + 9, y], [left - width - 9, y]];
+        const free = candidates.find(([l, t]) =>
+          l >= viewport.left + 3 && l + width <= viewport.right - 3 &&
+          t >= viewport.top + 3 && t + height <= viewport.bottom - 3 &&
+          !occupied.some(r => l < r.right + 6 && l + width > r.left - 6 &&
+            t < r.bottom + 6 && t + height > r.top - 6));
+        label.hidden = !free;
+        if (!free) return;
+        const [l, t] = free;
+        label.style.left = (l - left + width / 2) + "px";
+        label.style.top = (t - top) + "px";
+        occupied.push({left:l, top:t, right:l + width, bottom:t + height});
       });
     }
 
-    function highlightActiveMarker(activeId) {
-      markerMap.forEach((marker, id) => {
-        const el = marker.getElement();
-        if (!el) return;
-        const pin = el.querySelector(".pin-marker");
-        if (!pin) return;
-        if (id === activeId) {
-          pin.classList.add("is-active");
-          marker.setZIndexOffset(1000);
-        } else {
-          pin.classList.remove("is-active");
-          marker.setZIndexOffset(0);
-        }
-      });
+    let labelFrame;
+    function scheduleLabels() {
+      cancelAnimationFrame(labelFrame);
+      labelFrame = requestAnimationFrame(layoutLabels);
     }
+    map.on("zoomstart", () => map.getContainer().classList.add("zooming"));
+    map.on("zoomend", () => {
+      map.getContainer().classList.remove("zooming");
+      if (revision < 0) return;
+      clusterPopup.remove();
+      renderMap(getFilteredAttractions());
+    });
+    map.on("moveend resize popupopen popupclose", scheduleLabels);
 
     function scrollToCard(id) {
       const card = document.querySelector(`[data-card-id="${id}"]`);
@@ -1226,7 +1292,6 @@
         const isActive = state.activeId === item.id;
         const isVisited = state.visited.has(item.id);
         const appUrl = getAmapAppUrl(item);
-        const webUrl = getAmapTransitWebUrl(item);
         const iconSvg = ICONS[item.icon] || ICONS.pin;
 
         return `
@@ -1301,14 +1366,6 @@
                   >
                     高德App
                   </a>
-                  <a
-                    href="${webUrl}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="transit-link-btn inline-flex items-center justify-center px-2.5 py-1.5 rounded-xl bg-[#F7F5F0] hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] border border-[#E6E0D4] text-[11px] font-medium transition"
-                  >
-                    网页版
-                  </a>
                 </div>
               </div>
             </div>
@@ -1373,17 +1430,13 @@
       state.activeId = id;
       const filtered = getFilteredAttractions();
       renderCards(filtered);
-      highlightActiveMarker(id);
-
-      if (window.innerWidth < 1024 && state.mobileShowList) {
-        setMobileView(false);
-      }
-
-      map.flyTo([item.lat, item.lng], 14, { duration: 0.75 });
-      setTimeout(() => {
-        const marker = markerMap.get(id);
-        if (marker) marker.openPopup();
-      }, 320);
+      map.closePopup();
+      renderMap(filtered);
+      if (window.innerWidth < 1024 && state.mobileShowList) setMobileView(false);
+      map.once("moveend", () => {
+        if (state.activeId === id) showPlacePopup(id);
+      });
+      map.flyTo([item.lat, item.lng], Math.max(14, map.getZoom()), { duration: 0.75 });
     }
 
     window.toggleVisited = async function(id) {
@@ -1409,6 +1462,8 @@
     function renderAll(shouldFitBounds = false) {
       renderCategoryChips();
       const filtered = getFilteredAttractions();
+      clusterPopup.remove();
+      if (map.hasLayer(detailPopup)) showPlacePopup(state.activeId);
       renderSummary(filtered);
       renderMap(filtered);
       renderCards(filtered);
@@ -1462,11 +1517,6 @@
       showToast(`已聚焦${APP_CONFIG.city}核心城区`);
     });
 
-    document.getElementById("reset-visited-btn").addEventListener("click", async () => {
-      if (!state.visited.size) return showToast("当前暂无打卡记录");
-      if (confirm("清空所有人的打卡记录？此操作无法撤销。") && await changeTrip("reset")) showToast("已重置共享打卡");
-    });
-
     const mobileToggleBtn = document.getElementById("mobile-toggle-btn");
     if (mobileToggleBtn) mobileToggleBtn.addEventListener("click", () => setMobileView(!state.mobileShowList));
     const mobileOpenBtn = document.getElementById("mobile-drawer-open-btn");
@@ -1484,25 +1534,11 @@
       map.invalidateSize();
     });
 
-    // --- Delete & Restore Places ---
-    function syncRestoreButton() {
-      const restoreBtn = document.getElementById("restore-defaults-btn");
-      const hintEl = document.getElementById("footer-hint-text");
-      if (!restoreBtn || !hintEl) return;
-      const hasDeleted = deletedDefaultIds.size > 0;
-      restoreBtn.classList.toggle("hidden", !hasDeleted);
-      hintEl.classList.toggle("hidden", hasDeleted);
-    }
-
     window.deletePlace = async function(id) {
       const p = getAllPlaces().find(p => p.id === id);
       if (!p || !confirm("从大家的地图中删除「" + p.name + "」和对应打卡记录？")) return;
       if (await changeTrip("remove",{id})) showToast("已删除「" + p.name + "」");
     };
-
-    document.getElementById("restore-defaults-btn").addEventListener("click",async () => {
-      if (await changeTrip("restore")) showToast("已恢复全部默认地点");
-    });
 
     // --- Zero-Form Amap POI 2.0 Search & Auto-Fetch ---
     const addModal = document.getElementById("add-place-modal");
@@ -1658,7 +1694,6 @@
 
       closeAddModal();
       renderAll(false);
-      syncRestoreButton();
       focusAttraction(newPlace.id);
       showToast(`已添加「${newPlace.name}」（${category}）`);
     }
@@ -1762,6 +1797,7 @@
     const routeOriginSel = document.getElementById("route-origin-select");
     const routeDestSel = document.getElementById("route-dest-select");
     const routeSwapBtn = document.getElementById("route-swap-btn");
+    const routeAppBtn = document.getElementById("route-app-btn");
     const routePlanBtn = document.getElementById("route-plan-btn");
     const routeUseGpsBtn = document.getElementById("route-use-gps-btn");
     const routeClearBtn = document.getElementById("route-clear-btn");
@@ -1773,12 +1809,47 @@
     const clearRoutePillBtn = document.getElementById("clear-route-pill-btn");
 
     let gpsOrigin = null;
+    let routeKey = "";
+    let routeRequest = 0;
+    let locating = false;
+
+    function routeEndpoints() {
+      const places = getAllPlaces();
+      const origin = routeOriginSel.value === "__gps__"
+        ? gpsOrigin
+        : places.find(p => p.id === routeOriginSel.value);
+      const dest = places.find(p => p.id === routeDestSel.value);
+      return { origin, dest };
+    }
+
+    function syncRouteSelection() {
+      const { origin, dest } = routeEndpoints();
+      const valid = !locating && origin && dest && origin.id !== dest.id;
+      const key = valid ? getAmapAppUrl(dest, origin) : "";
+      if (valid) routeAppBtn.href = key;
+      else routeAppBtn.removeAttribute("href");
+      routeAppBtn.setAttribute("aria-disabled", String(!valid));
+      routeAppBtn.style.opacity = valid ? "1" : "0.45";
+      if (key !== routeKey || !valid) {
+        routeKey = key;
+        routeRequest++;
+        routeResults.replaceChildren();
+        routeStatus.textContent = locating ? "正在获取当前位置..." : valid ? "" : !origin || !dest
+          ? "请选择有效的起点和终点。" : "起点和终点不能相同。";
+        routeLayer.clearLayers();
+        activeRoutePill.classList.add("hidden");
+      }
+      return { origin, dest };
+    }
+
+    routeOriginSel.addEventListener("change", syncRouteSelection);
+    routeDestSel.addEventListener("change", syncRouteSelection);
 
     function populateRouteSelects(defaultOriginId, defaultDestId) {
       const places = getAllPlaces();
       const prevO = defaultOriginId || routeOriginSel.value;
       const prevD = defaultDestId || routeDestSel.value;
-      const gpsOpt = gpsOrigin ? `<option value="__gps__">📍 我的位置（已定位）</option>` : "";
+      const gpsOpt = gpsOrigin ? `<option value="__gps__">我的位置（已定位）</option>` : "";
       routeOriginSel.innerHTML = gpsOpt + places.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
       routeDestSel.innerHTML = places.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
       if (prevO && Array.from(routeOriginSel.options).some((o) => o.value === prevO)) {
@@ -1791,6 +1862,11 @@
       } else if (places.length > 1) {
         routeDestSel.value = places[1].id;
       }
+      if (defaultDestId && routeOriginSel.value === routeDestSel.value) {
+        const other = Array.from(routeOriginSel.options).find(o => o.value !== defaultDestId);
+        if (other) routeOriginSel.value = other.value;
+      }
+      syncRouteSelection();
     }
 
     function openRouteModal(destId = null) {
@@ -1810,7 +1886,7 @@
     if (openRouteBtn) openRouteBtn.addEventListener("click", () => openRouteModal());
     if (closeRouteBtn) closeRouteBtn.addEventListener("click", closeRouteModal);
     if (routeDoneBtn) routeDoneBtn.addEventListener("click", closeRouteModal);
-    if (openRouteFromPillBtn) openRouteFromPillBtn.addEventListener("click", () => routeModal.classList.remove("hidden"));
+    if (openRouteFromPillBtn) openRouteFromPillBtn.addEventListener("click", () => openRouteModal());
     if (routeModal) {
       routeModal.addEventListener("click", (e) => {
         if (e.target === routeModal) closeRouteModal();
@@ -1834,7 +1910,16 @@
         const tmp = routeOriginSel.value;
         routeOriginSel.value = routeDestSel.value;
         routeDestSel.value = tmp;
+        syncRouteSelection();
       });
+    }
+
+    function setLocating(pending) {
+      locating = pending;
+      for (const control of [routeOriginSel, routeUseGpsBtn, routeSwapBtn, routePlanBtn]) {
+        control.disabled = pending;
+      }
+      syncRouteSelection();
     }
 
     if (routeUseGpsBtn) {
@@ -1843,15 +1928,17 @@
           routeStatus.textContent = "当前浏览器不支持定位，请直接从下拉列表选择起点。";
           return;
         }
-        routeStatus.textContent = "正在获取当前位置...";
+        setLocating(true);
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             const [gcjLat, gcjLng] = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
             gpsOrigin = { name: "我的位置", lat: gcjLat, lng: gcjLng };
+            setLocating(false);
             populateRouteSelects("__gps__", routeDestSel.value);
             routeStatus.textContent = "已获取当前位置（已纠偏至 GCJ-02），点击查询路线即可。";
           },
           () => {
+            setLocating(false);
             routeStatus.textContent = "未获得定位权限，请直接选择任意地点作为起点。";
           },
           { timeout: 8000 }
@@ -1901,21 +1988,9 @@
     }
 
     async function planTransitRoute() {
-      const places = getAllPlaces();
-      const origin = routeOriginSel.value === "__gps__"
-        ? gpsOrigin
-        : places.find((p) => p.id === routeOriginSel.value);
-      const dest = places.find((p) => p.id === routeDestSel.value);
-
-      if (!origin || !dest) {
-        routeStatus.textContent = "请选择有效的起点和终点。";
-        return;
-      }
-      if (origin.id && origin.id === dest.id) {
-        routeStatus.textContent = "起点和终点不能相同。";
-        return;
-      }
-
+      const { origin, dest } = syncRouteSelection();
+      if (!routeKey) return;
+      const requestId = ++routeRequest;
       routeStatus.textContent = "正在查询高德公交/地铁路线...";
       routeResults.innerHTML = "";
 
@@ -1923,6 +1998,7 @@
         const data = await queryMap("route",{
           from:{lng:origin.lng,lat:origin.lat},to:{lng:dest.lng,lat:dest.lat}
         });
+        if (requestId !== routeRequest) return;
         if (data.status !== "1") {
           routeStatus.textContent = `高德路线规划返回错误：${data.info || "请稍后重试"}`;
           return;
@@ -1987,9 +2063,14 @@
           });
         });
       } catch (e) {
+        if (requestId !== routeRequest) return;
         routeStatus.textContent = "路线查询失败，请检查网络连接或稍后再试。";
       }
     }
+
+    routeAppBtn.addEventListener("click", () => {
+      if (routeKey) showToast("如未打开，请确认已安装高德地图并允许浏览器跳转");
+    });
 
     if (routePlanBtn) routePlanBtn.addEventListener("click", planTransitRoute);
 
