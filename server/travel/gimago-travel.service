@@ -1,0 +1,21 @@
+[Unit]
+Description=Gimago shared travel map
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=gimago-travel
+StateDirectoryMode=0700
+WorkingDirectory=/opt/gimago-travel
+EnvironmentFile=/etc/gimago-travel.env
+ExecStart=/usr/bin/node /opt/gimago-travel/service.js
+Restart=on-failure
+RestartSec=3
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,2011 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旅行地图 · 北京</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./leaflet.css">
+  <script src="./leaflet.js"></script>
+  <script src="./lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-paper: #F7F5F0;
+      --surface: #FFFFFF;
+      --ink: #1E242B;
+      --ink-muted: #5C6672;
+      --border: #E6E0D4;
+      --cinnabar: #B83B2E;
+      --jade: #2A6F5E;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      height: 100dvh;
+      font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-paper);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+
+    #map-wrapper {
+      position: relative;
+      height: calc(100vh - 64px);
+      height: calc(100dvh - 64px);
+      min-height: 460px;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 460px;
+      background: #E8E3D9;
+      z-index: 1;
+    }
+
+    #sidebar-panel {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Custom Leaflet marker pins */
+    .custom-pin-wrap {
+      background: transparent;
+      border: none;
+    }
+
+    .pin-marker {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 12px rgba(24, 24, 27, 0.28);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .pin-marker::after {
+      content: "";
+      position: absolute;
+      bottom: -7px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 8px solid var(--pin-color, #B83B2E);
+    }
+
+    .pin-marker svg {
+      width: 18px;
+      height: 18px;
+      stroke-width: 2.1;
+    }
+
+    .pin-marker.is-active {
+      transform: scale(1.22) translateY(-3px);
+      box-shadow: 0 8px 20px rgba(24, 24, 27, 0.36);
+      z-index: 1000;
+    }
+
+    .pin-marker.is-visited {
+      outline: 2.5px solid #2A6F5E;
+      outline-offset: 2px;
+    }
+
+    .pin-visited-dot {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #2A6F5E;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .pin-label {
+      position: absolute;
+      top: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      background: rgba(255, 255, 255, 0.95);
+      color: #1E242B;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      border: 1px solid rgba(30, 36, 43, 0.12);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+      pointer-events: none;
+    }
+
+    .pin-marker.is-active .pin-label {
+      background: #1E242B;
+      color: #ffffff;
+      border-color: #1E242B;
+    }
+
+    #map.is-zoomed-out .pin-marker:not(.is-active):not(.is-outlier) .pin-label {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-2px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    #map.is-zoomed-out .pin-marker:hover .pin-label {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Leaflet Popup overrides */
+    .leaflet-popup-content-wrapper {
+      border-radius: 14px;
+      padding: 0;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(24, 24, 27, 0.2);
+      border: 1px solid #E6E0D4;
+    }
+
+    .leaflet-popup-content {
+      margin: 0;
+      width: 280px !important;
+      line-height: 1.5;
+    }
+
+    .leaflet-popup-close-button {
+      color: #ffffff !important;
+      top: 8px !important;
+      right: 10px !important;
+      font-size: 18px !important;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .leaflet-container a.amap-app-btn,
+    .leaflet-container a.amap-app-btn:hover,
+    .leaflet-container a.amap-app-btn:visited {
+      color: #ffffff !important;
+      text-decoration: none !important;
+    }
+
+    .leaflet-container a.amap-web-btn,
+    .leaflet-container a.amap-web-btn:hover,
+    .leaflet-container a.amap-web-btn:visited {
+      color: #1E242B !important;
+      text-decoration: none !important;
+    }
+
+    /* Official Beijing Subway rounded-rectangle badges */
+    .subway-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 17px;
+      height: 16px;
+      padding: 0 4.5px;
+      margin: 0 2px;
+      border-radius: 4px;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1;
+      vertical-align: 0.12em;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    }
+
+    /* Hide scrollbar on horizontal category strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .sidebar-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .sidebar-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .sidebar-scroll::-webkit-scrollbar-thumb {
+      background: #D6CFC1;
+      border-radius: 999px;
+    }
+    .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+      background: #B8B0A0;
+    }
+
+    @media (max-width: 1023px) {
+      #map-wrapper {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 100vh;
+        z-index: 1;
+      }
+      #map {
+        width: 100%;
+        height: 100%;
+        min-height: 100vh;
+      }
+      #sidebar-panel {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(90vw, 380px);
+        max-width: 380px;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 600;
+        transform: translateX(-105%);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+      }
+      #sidebar-panel.is-open {
+        transform: translateX(0);
+      }
+    }
+    [hidden] { display:none !important; }
+    #trip { height:100dvh; }
+    #toast { position:fixed; z-index:9999; max-width:90vw; }
+    @media(max-width:1023px) { #map, #map-wrapper {min-height:100dvh;} }
+  </style>
+</head>
+<body>
+  <main id="invite-gate" class="fixed inset-0 z-[9998] grid place-items-center bg-[#F7F5F0] p-6">
+    <div class="w-full max-w-sm rounded-2xl border border-[#E6E0D4] bg-white p-7 shadow-sm">
+      <i data-lucide="compass" class="w-9 h-9 text-[#B83B2E] mb-5"></i>
+      <h1 class="text-xl font-bold mb-3">北京旅行地图</h1>
+      <p id="invite-hint" class="text-sm leading-relaxed text-[#5C6672]">这张地图仅对受邀的朋友开放。请使用包含邀请码的完整链接打开。</p>
+    </div>
+  </main>
+  <div id="trip" hidden class="flex flex-col">
+
+  <!-- Desktop Top Navigation Header (hidden on mobile for full-screen map) -->
+  <header class="hidden lg:flex h-16 bg-white/95 backdrop-blur border-b border-[#E6E0D4] px-6 items-center justify-between gap-3 shrink-0 z-30">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-[#1E242B] text-white flex items-center justify-center shadow-sm shrink-0">
+        <i data-lucide="compass" class="w-5 h-5"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold tracking-tight text-[#1E242B] truncate">旅行地图</h1>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F7F5F0] border border-[#E6E0D4] text-[#1E242B]">北京</span>
+        </div>
+        <p class="text-[11px] text-[#5C6672] truncate">与朋友共享地点和打卡 · 公交路线仅自己可见</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="flex items-center gap-2 bg-[#F7F5F0] border border-[#E6E0D4] rounded-full px-3 py-1.5">
+        <span class="w-2 h-2 rounded-full bg-[#2A6F5E]"></span>
+        <span class="text-xs font-medium text-[#1E242B]">打卡进度</span>
+        <span id="header-progress-text" class="text-xs font-bold text-[#2A6F5E]">0 / 10</span>
+        <div class="w-14 h-1.5 bg-[#E6E0D4] rounded-full overflow-hidden">
+          <div id="header-progress-bar" class="h-full bg-[#2A6F5E] transition-all duration-300" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <button id="mobile-toggle-btn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E242B] text-white text-xs font-medium shadow-sm">
+        <i data-lucide="list" class="w-3.5 h-3.5"></i>
+        <span id="mobile-toggle-label">地点列表</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden relative">
+
+    <!-- Mobile Drawer Backdrop -->
+    <div id="drawer-backdrop" class="hidden lg:hidden fixed inset-0 bg-black/30 backdrop-blur-[1px] z-[550] transition-opacity"></div>
+
+    <!-- Left Sidebar Panel -->
+    <aside id="sidebar-panel" class="w-full lg:w-[410px] xl:w-[440px] bg-[#F7F5F0] border-r border-[#E6E0D4] flex flex-col min-h-0 z-20 lg:flex">
+
+      <!-- Mobile-only Drawer Header -->
+      <div class="lg:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-[#E6E0D4] shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-[#1E242B] text-white flex items-center justify-center shrink-0">
+            <i data-lucide="compass" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-[#1E242B] truncate">旅行地图 · 北京</div>
+            <div id="mobile-drawer-progress" class="text-[11px] text-[#2A6F5E] font-medium">已打卡 0 / 10</div>
+          </div>
+        </div>
+        <button id="drawer-close-btn" type="button" class="w-8 h-8 rounded-lg bg-[#F7F5F0] hover:bg-[#ECE7DC] border border-[#E6E0D4] text-[#1E242B] flex items-center justify-center transition" aria-label="收起列表">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Search, Action Row & Single-Line Scrollable Category Strip -->
+      <div class="p-3.5 bg-white border-b border-[#E6E0D4] space-y-2.5 shrink-0">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-[#8C959F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="筛选已添加的地点、地址或地铁..."
+            class="w-full pl-9 pr-8 py-2 text-xs bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#B83B2E]/25 focus:border-[#B83B2E] transition"
+          />
+          <button id="clear-search-btn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8C959F] hover:text-[#1E242B]" title="清空搜索">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Single-row scrollable Amap POI category pills -->
+        <div id="category-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Primary Actions Bar -->
+        <div class="flex items-center justify-between gap-2 bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl px-3 py-2 text-xs">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#B83B2E] shrink-0"></i>
+            <span id="summary-count-text" class="text-[#1E242B] font-medium truncate">共 10 个地点</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="open-route-modal-btn" type="button" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#1677FF] hover:bg-[#0958D9] text-white transition shadow-sm">
+              <span>公交规划</span>
+            </button>
+            <button id="open-add-modal-btn" type="button" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#B83B2E] hover:bg-[#9E3126] text-white transition shadow-sm">
+              <span>＋ 添加</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 justify-between px-3.5 py-2 text-xs bg-[#EFF7F2] text-[#235E50] border-b border-[#DCEBE3]">
+        <div>共享地图 · <span id="sync-state" role="status">连接中</span></div>
+        <button id="copy-invite" class="font-semibold inline-flex items-center gap-1 rounded-lg bg-[#2A6F5E] text-white px-3 py-2"><i data-lucide="link" class="w-3.5 h-3.5"></i>复制邀请链接</button>
+      </div>
+      <!-- Locations List -->
+      <div id="cards-list" class="flex-1 overflow-y-auto sidebar-scroll p-3.5 space-y-2.5">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Footer -->
+      <div class="px-3.5 py-2.5 bg-white border-t border-[#E6E0D4] flex items-center justify-between gap-2 shrink-0 text-xs">
+        <button id="restore-defaults-btn" type="button" class="hidden text-[#5C6672] hover:text-[#1E242B] hover:bg-[#F7F5F0] px-2 py-1 rounded-lg font-medium transition shrink-0">
+          恢复默认地点
+        </button>
+        <div id="footer-hint-text" class="text-[#5C6672] truncate">持有链接的朋友均可编辑</div>
+        <button id="reset-visited-btn" type="button" class="text-[#B83B2E] hover:bg-[#B83B2E]/10 px-2.5 py-1 rounded-lg font-medium transition shrink-0">
+          重置打卡
+        </button>
+      </div>
+    </aside>
+
+    <!-- Right Map Area -->
+    <main id="map-wrapper" class="flex-1 relative min-w-0">
+      <div id="map"></div>
+
+      <!-- Mobile Floating Top-Left Compact Bar -->
+      <div class="lg:hidden absolute top-3 left-3 z-[450] flex items-center gap-2">
+        <button id="mobile-drawer-open-btn" type="button" class="inline-flex items-center gap-2 bg-white/95 backdrop-blur border border-[#E6E0D4] rounded-full pl-2 pr-3 py-1.5 shadow-md active:scale-95 transition">
+          <span class="w-7 h-7 rounded-full bg-[#1E242B] text-white flex items-center justify-center shrink-0">
+            <i data-lucide="menu" class="w-3.5 h-3.5"></i>
+          </span>
+          <span class="text-xs font-bold text-[#1E242B]">地点</span>
+          <span id="mobile-pill-count" class="text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-[#F7F5F0] text-[#2A6F5E] border border-[#E6E0D4]">0/10</span>
+        </button>
+      </div>
+
+      <!-- Floating Top-Right Map Controls -->
+      <div class="absolute top-3 right-3 z-[400] flex flex-col gap-2 items-end">
+        <div class="bg-white/95 backdrop-blur border border-[#E6E0D4] rounded-xl p-1 shadow-md flex items-center gap-1">
+          <button type="button" data-layer="gaode-street" class="layer-btn px-2.5 py-1 rounded-lg text-xs font-medium transition bg-[#1E242B] text-white">高德街道</button>
+          <button type="button" data-layer="gaode-sat" class="layer-btn px-2.5 py-1 rounded-lg text-xs font-medium transition text-[#5C6672] hover:bg-[#F7F5F0]">高德卫星</button>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <button id="btn-fit-all" type="button" class="inline-flex items-center gap-1.5 bg-white/95 backdrop-blur hover:bg-white border border-[#E6E0D4] rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-medium text-[#1E242B] shadow-md transition" title="查看全部地点">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-[#B83B2E]"></i>
+            <span class="hidden sm:inline">全部地点</span>
+          </button>
+          <button id="btn-focus-core" type="button" class="inline-flex items-center gap-1.5 bg-white/95 backdrop-blur hover:bg-white border border-[#E6E0D4] rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-medium text-[#1E242B] shadow-md transition" title="聚焦核心城区">
+            <i data-lucide="target" class="w-3.5 h-3.5 text-[#2F5D8A]"></i>
+            <span class="hidden sm:inline">聚焦城区</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Bottom-Left Legend (shows categories currently on map) -->
+      <div id="map-legend" class="hidden sm:block absolute bottom-5 left-3 z-[400] bg-white/95 backdrop-blur border border-[#E6E0D4] rounded-xl px-3 py-2.5 shadow-md max-w-[270px]">
+        <div class="text-[11px] font-bold text-[#1E242B] mb-1.5">分类图例（高德标准）</div>
+        <div id="map-legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-[#5C6672]"></div>
+      </div>
+
+      <!-- Active Route Floating Pill -->
+      <div id="active-route-pill" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 z-[450] bg-white/95 backdrop-blur border border-[#1677FF]/40 rounded-full pl-3.5 pr-1.5 py-1.5 shadow-lg flex items-center gap-2 text-xs max-w-[90vw]">
+        <span id="active-route-pill-text" class="font-semibold text-[#1E242B] truncate">已显示公交路线</span>
+        <button id="open-route-from-pill-btn" type="button" class="px-2 py-0.5 rounded-full bg-[#1677FF]/10 text-[#1677FF] font-semibold hover:bg-[#1677FF]/20 transition shrink-0">详情</button>
+        <button id="clear-route-pill-btn" type="button" class="w-6 h-6 rounded-full bg-[#F7F5F0] hover:bg-[#ECE7DC] text-[#5C6672] flex items-center justify-center shrink-0" aria-label="清除路线">×</button>
+      </div>
+
+
+    </main>
+  </div>
+
+  </div>
+  <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-200 absolute bottom-5 right-3 z-[500] bg-[#1E242B] text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg"></div>
+  <div id="add-place-modal" class="hidden fixed inset-0 z-[700] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col max-h-[86vh]">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[#E6E0D4] bg-[#F7F5F0] shrink-0">
+        <div>
+          <h2 class="text-sm font-bold text-[#1E242B]">高德搜索添加地点</h2>
+          <p class="text-[11px] text-[#5C6672]">景点、美食、酒店、商场、车站均可一键识别分类并添加</p>
+        </div>
+        <button id="close-add-modal-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto sidebar-scroll space-y-3 text-xs">
+        <div class="flex items-center gap-2">
+          <input
+            id="place-search-query"
+            type="text"
+            placeholder="例如：颐和园、四季民福烤鸭、北京南站、合生汇..."
+            class="flex-1 px-3 py-2 text-xs bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#B83B2E]/25 focus:border-[#B83B2E]"
+          />
+          <button id="place-search-btn" type="button" class="px-4 py-2 rounded-xl bg-[#B83B2E] hover:bg-[#9E3126] text-white font-semibold transition shrink-0">
+            搜索
+          </button>
+        </div>
+
+        <div id="place-search-status" class="text-[11px] text-[#5C6672]">按高德官方分类自动匹配图标，并拉取营业/开放时间与周边地铁公交。</div>
+        <div id="place-search-results" class="space-y-2"></div>
+      </div>
+
+      <div class="px-4 py-2.5 bg-[#F7F5F0] border-t border-[#E6E0D4] flex items-center justify-between gap-2 shrink-0 text-[11px]">
+        <span>添加的地点将与朋友共享</span>
+        <button id="cancel-add-modal-btn" type="button" class="px-3.5 py-1.5 rounded-xl border border-[#E6E0D4] bg-white hover:bg-[#ECE7DC] text-xs font-medium text-[#1E242B] transition">
+          关闭
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- In-App Amap Public Transit Route Planner Modal -->
+  <div id="route-modal" class="hidden fixed inset-0 z-[720] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[#E6E0D4] bg-[#F7F5F0] shrink-0">
+        <div>
+          <h2 class="text-sm font-bold text-[#1E242B]">站内公交 / 地铁路线规划</h2>
+          <p class="text-[11px] text-[#5C6672]">高德官方实时路径规划 · 无需跳转 App</p>
+        </div>
+        <button id="close-route-modal-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto sidebar-scroll space-y-3 text-xs">
+        <div class="grid grid-cols-1 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-[#1E242B] mb-1">起点</label>
+            <div class="flex items-center gap-1.5">
+              <select id="route-origin-select" class="min-w-0 flex-1 px-3 py-2 bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl text-xs focus:outline-none focus:border-[#1677FF]"></select>
+              <button id="route-use-gps-btn" type="button" class="px-2.5 py-2 rounded-xl bg-[#F7F5F0] hover:bg-[#ECE7DC] border border-[#E6E0D4] text-[11px] font-medium text-[#1E242B] shrink-0">定位</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-[#1E242B] mb-1">终点</label>
+            <select id="route-dest-select" class="w-full px-3 py-2 bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl text-xs focus:outline-none focus:border-[#1677FF]"></select>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button id="route-swap-btn" type="button" class="px-3 py-2 rounded-xl border border-[#E6E0D4] bg-white hover:bg-[#F7F5F0] text-[#1E242B] font-medium transition">⇅ 互换</button>
+            <button id="route-plan-btn" type="button" class="flex-1 py-2 rounded-xl bg-[#1677FF] hover:bg-[#0958D9] text-white font-semibold transition shadow-sm">查询公交/地铁路线</button>
+          </div>
+        </div>
+
+        <div id="route-status" class="text-[11px] text-[#5C6672]"></div>
+        <div id="route-results" class="space-y-2.5"></div>
+      </div>
+
+      <div class="px-4 py-2.5 bg-[#F7F5F0] border-t border-[#E6E0D4] flex items-center justify-between gap-2 shrink-0">
+        <button id="route-clear-btn" type="button" class="text-xs font-medium text-[#B83B2E] hover:bg-[#B83B2E]/10 px-2.5 py-1.5 rounded-lg transition">清除地图路线</button>
+        <button id="route-done-btn" type="button" class="px-4 py-1.5 rounded-xl bg-[#1E242B] hover:bg-[#333C46] text-white text-xs font-semibold transition">查看地图</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Rich SVG icons covering all Amap POI categories & Beijing landmarks
+    const ICONS = {
+      flag: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>`,
+      palace: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/><path d="M3 18h18"/></svg>`,
+      temple: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3"/><path d="M7 9c0-2.8 2.2-4 5-4s5 1.2 5 4"/><path d="M4 10h16"/><path d="M6 10l-1 4h14l-1-4"/><path d="M8 14v6"/><path d="M16 14v6"/><path d="M12 14v6"/><path d="M3 20h18"/></svg>`,
+      waves: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>`,
+      tree: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M17 15a5 5 0 0 0 1-9.9 6 6 0 0 0-11.8 0A5 5 0 0 0 7 15h10Z"/></svg>`,
+      landmark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>`,
+      palette: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
+      museum: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`,
+      school: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
+      bag: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`,
+      utensils: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`,
+      coffee: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>`,
+      bed: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>`,
+      ticket: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>`,
+      factory: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/></svg>`,
+      train: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg>`,
+      pin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`,
+      transit: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg>`
+    };
+
+    // Centralized city configuration (currently Beijing; structured for easy multi-city expansion)
+    const APP_CONFIG = {
+      city: "北京",
+      center: [39.918, 116.397],
+      coreBounds: { minLng: 116.25, maxLng: 116.47, minLat: 39.85, maxLat: 39.96 }
+    };
+
+    // High-contrast universal travel map POI taxonomy (aligned with Amap standard categories)
+    const CATEGORY_COLORS = {
+      "风景名胜": "#15803D",
+      "科教文化": "#7C3AED",
+      "餐饮美食": "#EA580C",
+      "购物商圈": "#DB2777",
+      "住宿酒店": "#2563EB",
+      "休闲娱乐": "#0D9488",
+      "交通出行": "#475569",
+      "其他地点": "#64748B"
+    };
+
+    // Default 10 Beijing landmarks mapped to Amap standard categories
+    const ATTRACTIONS = [
+      {
+        id: "tiananmen",
+        icon: "flag",
+        name: "天安门广场",
+        subLabel: "广场 · 风景名胜",
+        category: "风景名胜",
+        lat: 39.9055,
+        lng: 116.3976,
+        address: "北京市东城区东长安街（天安门与正阳门之间）",
+        hours: "每日约 05:00–22:00（随升旗时间微调）",
+        metro: "地铁 1 号线天安门东/西站",
+        mondayClosed: false,
+        tip: "免费参观，须提前 1–7 日通过官方平台实名分时段预约；经安检入场。"
+      },
+      {
+        id: "forbidden-city",
+        icon: "palace",
+        name: "故宫",
+        subLabel: "皇家宫殿 · 风景名胜",
+        category: "风景名胜",
+        lat: 39.9163,
+        lng: 116.3972,
+        address: "北京市东城区景山前街4号",
+        hours: "周二至周日 08:30–16:30",
+        metro: "天安门北侧端门/午门步行进入",
+        mondayClosed: true,
+        tip: "明清两代皇家宫殿（紫禁城），需提前实名预约购票，周一闭馆（法定节假日除外）。"
+      },
+      {
+        id: "temple-of-heaven",
+        icon: "temple",
+        name: "天坛",
+        subLabel: "世界遗产 · 风景名胜",
+        category: "风景名胜",
+        lat: 39.8822,
+        lng: 116.4066,
+        address: "北京市东城区天坛东路甲1号",
+        hours: "每日约 06:00–20:00（公园参考时间）",
+        metro: "地铁 5 号线天坛东门站 / 8 号线天桥站",
+        mondayClosed: false,
+        tip: "明清皇帝祭天之所，世界文化遗产，核心地标祈年殿。"
+      },
+      {
+        id: "shichahai",
+        icon: "waves",
+        name: "什刹海",
+        subLabel: "历史水域胡同 · 风景名胜",
+        category: "风景名胜",
+        lat: 39.9380,
+        lng: 116.3871,
+        address: "北京市西城区什刹海（后海北沿/地安门西）",
+        hours: "街区全天开放",
+        metro: "地铁 8 号线什刹海站",
+        mondayClosed: false,
+        tip: "北京内城保留最完整的历史水域与胡同街区，免费开放。"
+      },
+      {
+        id: "beihai",
+        icon: "tree",
+        name: "北海公园",
+        subLabel: "皇家园林 · 风景名胜",
+        category: "风景名胜",
+        lat: 39.9244,
+        lng: 116.3831,
+        address: "北京市西城区文津街1号",
+        hours: "淡季(11/1–3/31) 06:30–20:00；旺季 06:00–21:00",
+        metro: "地铁 6 号线北海北站 B/D 口",
+        mondayClosed: false,
+        tip: "大门票旺季 ¥10/淡季 ¥5，联票旺季 ¥20/淡季 ¥15；永安寺、静心斋等园中院落周一闭馆。"
+      },
+      {
+        id: "798",
+        icon: "palette",
+        name: "798艺术区",
+        subLabel: "当代艺术园 · 科教文化",
+        category: "科教文化",
+        lat: 39.9847,
+        lng: 116.4879,
+        address: "北京市朝阳区酒仙桥路2号/4号",
+        hours: "园区全天开放；画廊展馆约 10:00–17:00/18:00",
+        metro: "地铁 14 号线望京南站 B1 口",
+        mondayClosed: true,
+        tip: "由 1957 年 718 联合厂工业遗址转型而成；园区免费，大部分展馆周一闭馆。"
+      },
+      {
+        id: "namoc",
+        icon: "museum",
+        name: "中国美术馆",
+        subLabel: "美术馆 · 科教文化",
+        category: "科教文化",
+        lat: 39.9238,
+        lng: 116.4028,
+        address: "北京市东城区五四大街1号",
+        hours: "周二至周日 09:00–17:00",
+        metro: "地铁 8 号线中国美术馆站 / 5、6 号线东四站",
+        mondayClosed: true,
+        tip: "国家级美术馆，馆藏逾 10 万件现当代及古代艺术珍品；需预约，周一闭馆。"
+      },
+      {
+        id: "wangfujing",
+        icon: "bag",
+        name: "王府井",
+        subLabel: "商业步行街 · 购物商圈",
+        category: "购物商圈",
+        lat: 39.9067,
+        lng: 116.4032,
+        address: "北京市东城区王府井大街",
+        hours: "主要商场（如北京 apm）09:00–22:00",
+        metro: "地铁 1/8 号线王府井站",
+        mondayClosed: false,
+        tip: "北京传统商业核心步行街，汇集东方广场、王府井书店与北京 apm 等。"
+      },
+      {
+        id: "sanlitun",
+        icon: "bag",
+        name: "三里屯",
+        subLabel: "太古里商圈 · 购物商圈",
+        category: "购物商圈",
+        lat: 39.9279,
+        lng: 116.4546,
+        address: "北京市朝阳区三里屯太古里商圈",
+        hours: "户外街区全天开放（店铺按各自营业时间）",
+        metro: "地铁 10 号线团结湖站附近 / 东三环西侧",
+        mondayClosed: false,
+        tip: "北京时尚购物、餐饮与夜生活地标，街区免费开放。"
+      },
+      {
+        id: "shougang",
+        icon: "factory",
+        name: "首钢园",
+        subLabel: "冬奥工业遗址 · 休闲娱乐",
+        category: "休闲娱乐",
+        lat: 39.9106,
+        lng: 116.1452,
+        address: "北京市石景山区首钢园（滑雪大跳台坐标定位）",
+        hours: "园区日常开放（各场馆活动时间以公告为准）",
+        metro: "地铁 11 号线新首钢站/北辛安站，或 S1 线四道桥站",
+        mondayClosed: false,
+        tip: "2022 冬奥会首钢滑雪大跳台“雪飞天”所在地，百年钢铁工业遗址公园。"
+      }
+    ];
+
+    // Official Beijing Subway line colors
+    const SUBWAY_COLORS = {
+      "1": "#A4343A",
+      "2": "#004B87",
+      "4": "#008C95",
+      "5": "#AA0061",
+      "6": "#B58500",
+      "7": "#FFC56E",
+      "8": "#009B77",
+      "9": "#97D700",
+      "10": "#0092BC",
+      "11": "#FF8674",
+      "12": "#9C4F01",
+      "13": "#F4DA40",
+      "14": "#CA9A8E",
+      "15": "#653279",
+      "16": "#6BA539",
+      "S1": "#A45A2A"
+    };
+
+    // Map Amap official POI type string ("大类;中类;小类") strictly to category & icon (NEVER scans address!)
+    function classifyAmapPoi(typeStr, nameStr) {
+      const parts = (typeStr || "").split(";").map((x) => x.trim()).filter(Boolean);
+      const major = parts[0] || "";
+      const fullType = parts.join(" ");
+      const name = nameStr || "";
+
+      if (major.includes("餐饮")) {
+        const icon = /咖啡|茶|甜品|冷饮|奶茶/.test(fullType + name) ? "coffee" : "utensils";
+        return { category: "餐饮美食", icon };
+      }
+      if (major.includes("住宿") || /酒店|宾馆|民宿|旅馆|青旅/.test(fullType)) {
+        return { category: "住宿酒店", icon: "bed" };
+      }
+      if (major.includes("购物") || /商场|购物中心|商业街|百货|超市|市场/.test(fullType)) {
+        return { category: "购物商圈", icon: "bag" };
+      }
+      if (major.includes("科教文化") || /博物馆|美术馆|展览馆|图书馆|剧院|学校|大学|纪念馆|科技馆|艺术/.test(fullType)) {
+        const icon = /学校|大学|学院/.test(fullType) ? "school"
+          : /艺术|画廊/.test(fullType + name) ? "palette" : "museum";
+        return { category: "科教文化", icon };
+      }
+      if (major.includes("体育休闲") || /影院|酒吧|娱乐|游乐|温泉|洗浴|体育|健身|滑雪|演出/.test(fullType)) {
+        return { category: "休闲娱乐", icon: "ticket" };
+      }
+      if (major.includes("交通设施") || /火车站|机场|地铁站|客运站|停车场/.test(fullType)) {
+        return { category: "交通出行", icon: "train" };
+      }
+      if (major.includes("风景名胜") || /公园|景点|古迹|寺庙|广场|风景|遗产|园林|长城/.test(fullType)) {
+        const icon = /公园|植物园|园林|动物园/.test(fullType) ? "tree"
+          : /寺|庙|观|坛|塔|宫|殿/.test(fullType + name) ? "temple"
+          : /湖|河|水|海/.test(fullType) ? "waves" : "landmark";
+        return { category: "风景名胜", icon };
+      }
+      return { category: "其他地点", icon: "pin" };
+    }
+
+    // WGS-84 to GCJ-02 transform (for browser GPS geolocation alignment on Amap)
+    const GCJ_PI = Math.PI;
+    const GCJ_A = 6378245.0;
+    const GCJ_EE = 0.00669342162296594323;
+    function _tLat(x, y) {
+      let r = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+      r += (20 * Math.sin(6 * x * GCJ_PI) + 20 * Math.sin(2 * x * GCJ_PI)) * 2 / 3;
+      r += (20 * Math.sin(y * GCJ_PI) + 40 * Math.sin(y / 3 * GCJ_PI)) * 2 / 3;
+      r += (160 * Math.sin(y / 12 * GCJ_PI) + 320 * Math.sin(y * GCJ_PI / 30)) * 2 / 3;
+      return r;
+    }
+    function _tLng(x, y) {
+      let r = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+      r += (20 * Math.sin(6 * x * GCJ_PI) + 20 * Math.sin(2 * x * GCJ_PI)) * 2 / 3;
+      r += (20 * Math.sin(x * GCJ_PI) + 40 * Math.sin(x / 3 * GCJ_PI)) * 2 / 3;
+      r += (150 * Math.sin(x / 12 * GCJ_PI) + 300 * Math.sin(x / 30 * GCJ_PI)) * 2 / 3;
+      return r;
+    }
+    function wgs84ToGcj02(lat, lng) {
+      if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lng];
+      let dLat = _tLat(lng - 105, lat - 35);
+      let dLng = _tLng(lng - 105, lat - 35);
+      const radLat = lat / 180 * GCJ_PI;
+      let magic = Math.sin(radLat);
+      magic = 1 - GCJ_EE * magic * magic;
+      const sqrtMagic = Math.sqrt(magic);
+      dLat = (dLat * 180) / ((GCJ_A * (1 - GCJ_EE)) / (magic * sqrtMagic) * GCJ_PI);
+      dLng = (dLng * 180) / (GCJ_A / sqrtMagic * Math.cos(radLat) * GCJ_PI);
+      return [lat + dLat, lng + dLng];
+    }
+
+    const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
+    const gate = document.getElementById("invite-gate");
+    const gateHint = document.getElementById("invite-hint");
+    let customPlaces = [], deletedDefaultIds = new Set();
+    let revision = -1, syncing = false, denied = false;
+
+    function esc(value) {
+      return String(value ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;").replaceAll("'","&#39;");
+    }
+    function statusText(message) {
+      document.getElementById("sync-state").textContent = message;
+    }
+    async function request(path, body) {
+      if (!invite || denied) throw new Error("需要有效邀请链接");
+      let response;
+      try {
+        response = await fetch("https://api.gimago.cn/api/travel/" + path, {
+          method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
+          headers: {"Content-Type":"application/json", Authorization:"Bearer " + invite},
+          body: JSON.stringify(body)
+        });
+      } catch { throw new Error("连接失败，请检查网络"); }
+      if (response.status === 401) {
+        denied = true;
+        gate.hidden = false;
+        gateHint.textContent = "链接无效或已更换，请向朋友索取完整的邀请链接。";
+        document.getElementById("trip").hidden = true;
+      }
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) throw new Error(data?.error || "暂时无法连接，请稍后再试");
+      return data;
+    }
+    function updateTrip(data) {
+      statusText("已同步");
+      if (data.rev <= revision || !data.custom) return;
+      const initial = revision < 0;
+      revision = data.rev;
+      customPlaces = data.custom;
+      deletedDefaultIds = new Set(data.deleted);
+      state.visited = new Set(data.visited);
+      if (!getAllPlaces().some(p => p.id === state.activeId)) state.activeId = null;
+      gate.hidden = true;
+      document.getElementById("trip").hidden = false;
+      const wasOpen = markerMap.get(state.activeId)?.isPopupOpen();
+      renderAll(false);
+      syncRestoreButton();
+      if (wasOpen) markerMap.get(state.activeId)?.openPopup();
+      if (!routeModal.classList.contains("hidden")) populateRouteSelects();
+      if (initial) {
+        map.invalidateSize();
+        TILE_LAYERS["gaode-street"].addTo(map);
+        fitBoundsToItems(getAllPlaces(), 11);
+      }
+    }
+    async function refreshTrip() {
+      if (syncing || denied || !invite || document.hidden) return;
+      syncing = true;
+      try { updateTrip(await request("state",{rev:revision})); }
+      catch(e) {
+        statusText("连接中断，正在重试");
+        if (revision < 0 && !denied) gateHint.textContent = e.message + "，正在自动重试。";
+      } finally { syncing = false; }
+    }
+    async function changeTrip(action, fields = {}) {
+      try {
+        const data = await request("change",{action,rev:revision,...fields});
+        updateTrip(data);
+        return true;
+      } catch(e) {
+        showToast(e.message);
+        refreshTrip();
+        return false;
+      }
+    }
+    function queryMap(kind, params) { return request("amap", {kind,...params}); }
+    document.getElementById("copy-invite").addEventListener("click", async () => {
+      if (revision < 0 || denied) return;
+      const url = location.origin + location.pathname + "#invite=" + invite;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("邀请链接已复制，持有者可编辑地图");
+      } catch { prompt("复制完整邀请链接，持有者可编辑地图",url); }
+    });
+    window.addEventListener("hashchange", () => location.reload());
+    document.addEventListener("visibilitychange", refreshTrip);
+    window.addEventListener("online", refreshTrip);
+
+    function getAllPlaces() {
+      return [...ATTRACTIONS.filter((a) => !deletedDefaultIds.has(a.id)), ...customPlaces];
+    }
+
+    function badge(line) {
+      const color = SUBWAY_COLORS[line] || "#475569";
+      return `<span class="subway-badge" style="background:${color};">${line}</span>`;
+    }
+
+    function formatMetroHtml(text) {
+      return esc(text)
+        .replace(/地铁\s*(\d+)\s*\/\s*(\d+)\s*号线/g, (_, a, b) => `地铁 ${badge(a)}${badge(b)} 号线`)
+        .replace(/(\d+)\s*、\s*(\d+)\s*号线/g, (_, a, b) => `${badge(a)}${badge(b)} 号线`)
+        .replace(/地铁\s*(\d+)\s*号线/g, (_, a) => `地铁 ${badge(a)} 号线`)
+        .replace(/(^|[\s，,\/])(\d+)\s*号线/g, (_, pre, a) => `${pre}${badge(a)} 号线`)
+        .replace(/S1\s*线/g, () => `${badge("S1")} 线`);
+    }
+
+    function isIOSDevice() {
+      return /iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    }
+
+    function getAmapAppUrl(item) {
+      const name = encodeURIComponent(item.name);
+      if (isIOSDevice()) {
+        return `iosamap://path?sourceApplication=beijing_travel_map&dlat=${item.lat}&dlon=${item.lng}&dname=${name}&dev=0&t=1`;
+      }
+      return `amapuri://route/plan/?dlat=${item.lat}&dlon=${item.lng}&dname=${name}&dev=0&t=1`;
+    }
+
+    function getAmapTransitWebUrl(item) {
+      const dest = `${item.lng},${item.lat},${encodeURIComponent(item.name)}`;
+      return `https://uri.amap.com/navigation?to=${dest}&mode=bus&src=beijing_travel_map&coordinate=gaode&callnative=1`;
+    }
+
+    const TILE_LAYERS = {
+      "gaode-street": L.tileLayer(
+        "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",
+        { subdomains: ["1", "2", "3", "4"], minZoom: 3, maxZoom: 18, attribution: "&copy; 高德地图 AutoNavi" }
+      ),
+      "gaode-sat": L.layerGroup([
+        L.tileLayer(
+          "https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}",
+          { subdomains: ["1", "2", "3", "4"], minZoom: 3, maxZoom: 18, attribution: "&copy; 高德卫星影像" }
+        ),
+        L.tileLayer(
+          "https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}",
+          { subdomains: ["1", "2", "3", "4"], minZoom: 3, maxZoom: 18 }
+        )
+      ])
+    };
+
+    const state = {
+      selectedCategory: "全部",
+      searchQuery: "",
+      activeId: null,
+      currentLayer: "gaode-street",
+      visited: new Set(),
+      mobileShowList: false
+    };
+
+    const map = L.map("map", {
+      zoomControl: false,
+      center: APP_CONFIG.center,
+      zoom: 12
+    });
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+
+
+    function syncZoomClass() {
+      const mapEl = document.getElementById("map");
+      if (!mapEl) return;
+      mapEl.classList.toggle("is-zoomed-out", map.getZoom() < 13);
+    }
+    map.on("zoomend", syncZoomClass);
+    syncZoomClass();
+
+    const routeLayer = L.layerGroup().addTo(map);
+    const markersLayer = L.layerGroup().addTo(map);
+    const markerMap = new Map();
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0", "translate-y-2");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("opacity-0", "translate-y-2");
+      }, 2200);
+    }
+
+    function getFilteredAttractions() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return getAllPlaces().filter((item) => {
+        if (state.selectedCategory !== "全部" && item.category !== state.selectedCategory) return false;
+        if (q) {
+          const hay = `${item.name} ${item.subLabel || ""} ${item.category} ${item.address} ${item.metro} ${item.tip}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function buildPopupHtml(item) {
+      const color = CATEGORY_COLORS[item.category] || "#64748B";
+      const isVisited = state.visited.has(item.id);
+      const appUrl = getAmapAppUrl(item);
+      const webUrl = getAmapTransitWebUrl(item);
+      const iconSvg = ICONS[item.icon] || ICONS.pin;
+      const closedBadge = item.mondayClosed
+        ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">周一闭馆</span>`
+        : "";
+      return `
+        <div class="font-sans">
+          <div style="background:${color}" class="px-3.5 py-2.5 text-white flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+              <div class="w-4 h-4">${iconSvg}</div>
+            </div>
+            <div class="min-w-0 pr-3">
+              <div class="text-[10px] opacity-90">${item.category}</div>
+              <div class="text-sm font-bold leading-snug truncate">${esc(item.name)}</div>
+              <div class="text-[10px] opacity-85 truncate">${esc(item.subLabel || item.category)}</div>
+            </div>
+          </div>
+          <div class="p-3 bg-white space-y-2 text-[11px] text-[#334155]">
+            <div class="flex items-start gap-1.5">
+              <span class="font-semibold text-[#1E242B] shrink-0">地址：</span>
+              <span>${esc(item.address)}</span>
+            </div>
+            <div class="flex items-start gap-1.5">
+              <span class="font-semibold text-[#1E242B] shrink-0">时间：</span>
+              <span>${esc(item.hours)} ${closedBadge}</span>
+            </div>
+            <div class="flex items-start gap-1.5">
+              <span class="font-semibold text-[#1E242B] shrink-0">交通：</span>
+              <span>${formatMetroHtml(item.metro)}</span>
+            </div>
+            <div class="pt-1 border-t border-[#EEEAE0] text-[#475569]">${esc(item.tip)}</div>
+            <div class="pt-1.5 space-y-1.5">
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="window.openRouteTo('${item.id}')"
+                  class="flex-1 inline-flex items-center justify-center gap-1 py-2 px-2 rounded-lg text-[11px] font-semibold bg-[#1677FF] text-white hover:bg-[#0958D9] transition shadow-sm"
+                >
+                  ${ICONS.transit}
+                  <span>站内公交规划</span>
+                </button>
+                <a
+                  href="${appUrl}"
+                  class="amap-app-btn py-2 px-2 rounded-lg text-[11px] font-semibold bg-[#1E242B] text-white hover:bg-[#333C46] transition shrink-0"
+                  title="唤起高德 App 实时导航"
+                >
+                  高德App
+                </a>
+                <a
+                  href="${webUrl}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="amap-web-btn py-2 px-2 rounded-lg text-[11px] font-medium bg-[#F7F5F0] border border-[#E6E0D4] text-[#1E242B] hover:bg-[#ECE7DC] transition shrink-0"
+                >
+                  网页
+                </a>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="window.toggleVisited('${item.id}')"
+                  class="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition border ${isVisited ? 'bg-[#2A6F5E] text-white border-[#2A6F5E]' : 'bg-[#F7F5F0] text-[#1E242B] border-[#E6E0D4] hover:bg-[#ECE7DC]'}"
+                >
+                  ${isVisited ? '✓ 已打卡' : '标记已打卡'}
+                </button>
+                <button
+                  type="button"
+                  onclick="window.deletePlace('${item.id}')"
+                  class="py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-white border border-[#E6E0D4] text-[#B83B2E] hover:bg-[#B83B2E]/10 transition"
+                >
+                  删除地点
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCategoryChips() {
+      const all = getAllPlaces();
+      const counts = {};
+      all.forEach((p) => { counts[p.category] = (counts[p.category] || 0) + 1; });
+
+      // Only show "全部" plus categories that have at least 1 place (keeps bar ultra clean!)
+      const activeCats = Object.keys(CATEGORY_COLORS).filter((cat) => counts[cat] > 0);
+      if (state.selectedCategory !== "全部" && !counts[state.selectedCategory]) {
+        state.selectedCategory = "全部";
+      }
+
+      const categories = ["全部", ...activeCats];
+      const container = document.getElementById("category-chips");
+      container.innerHTML = categories.map((cat) => {
+        const active = state.selectedCategory === cat;
+        const dotColor = CATEGORY_COLORS[cat] || "#1E242B";
+        const num = cat === "全部" ? all.length : (counts[cat] || 0);
+        return `
+          <button
+            type="button"
+            data-cat="${cat}"
+            class="cat-chip-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${
+              active
+                ? "bg-[#1E242B] text-white border-[#1E242B]"
+                : "bg-white text-[#5C6672] border-[#E6E0D4] hover:border-[#C7BFB0] hover:text-[#1E242B]"
+            }"
+          >
+            ${cat !== "全部" ? `<span class="w-2 h-2 rounded-full" style="background:${active ? "#FFFFFF" : dotColor};"></span>` : ""}
+            <span>${cat}</span>
+            <span class="text-[10px] ${active ? "opacity-75" : "text-[#8C959F]"}">${num}</span>
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".cat-chip-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedCategory = btn.dataset.cat;
+          renderAll(true);
+        });
+      });
+
+      // Sync dynamic bottom-left map legend
+      const legendEl = document.getElementById("map-legend-items");
+      if (legendEl) {
+        legendEl.innerHTML = activeCats.map((cat) => `
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${CATEGORY_COLORS[cat]};"></span>
+            <span class="truncate">${cat}</span>
+          </div>
+        `).join("") + `
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full border-2 border-[#2A6F5E] bg-white shrink-0"></span>
+            <span>已打卡</span>
+          </div>
+        `;
+      }
+    }
+
+    function renderMap(filtered) {
+      markersLayer.clearLayers();
+      markerMap.clear();
+
+      filtered.forEach((item) => {
+        const color = CATEGORY_COLORS[item.category] || "#64748B";
+        const isActive = state.activeId === item.id;
+        const isVisited = state.visited.has(item.id);
+        const isOutlier = ["shougang", "798", "sanlitun", "temple-of-heaven"].includes(item.id) || item.isCustom;
+        const iconSvg = ICONS[item.icon] || ICONS.pin;
+
+        const icon = L.divIcon({
+          className: "custom-pin-wrap",
+          html: `
+            <div class="pin-marker ${isActive ? "is-active" : ""} ${isVisited ? "is-visited" : ""} ${isOutlier ? "is-outlier" : ""}" style="background:${color}; --pin-color:${color};" title="${esc(item.name)}">
+              ${iconSvg}
+              ${isVisited ? `<span class="pin-visited-dot">✓</span>` : ""}
+              <span class="pin-label">${esc(item.name)}</span>
+            </div>
+          `,
+          iconSize: [36, 44],
+          iconAnchor: [18, 42],
+          popupAnchor: [0, -40]
+        });
+
+        const marker = L.marker([item.lat, item.lng], { icon })
+          .bindPopup(buildPopupHtml(item), { maxWidth: 292 })
+          .addTo(markersLayer);
+
+        marker.on("click", () => {
+          state.activeId = item.id;
+          renderCards(filtered);
+          highlightActiveMarker(item.id);
+          scrollToCard(item.id);
+        });
+
+        markerMap.set(item.id, marker);
+      });
+    }
+
+    function highlightActiveMarker(activeId) {
+      markerMap.forEach((marker, id) => {
+        const el = marker.getElement();
+        if (!el) return;
+        const pin = el.querySelector(".pin-marker");
+        if (!pin) return;
+        if (id === activeId) {
+          pin.classList.add("is-active");
+          marker.setZIndexOffset(1000);
+        } else {
+          pin.classList.remove("is-active");
+          marker.setZIndexOffset(0);
+        }
+      });
+    }
+
+    function scrollToCard(id) {
+      const card = document.querySelector(`[data-card-id="${id}"]`);
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function renderSummary(filtered) {
+      const countEl = document.getElementById("summary-count-text");
+      countEl.textContent = filtered.length === 0 ? "未找到匹配地点" : `共 ${filtered.length} 个地点`;
+    }
+
+    function renderCards(filtered) {
+      const listEl = document.getElementById("cards-list");
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white border border-[#E6E0D4] rounded-2xl p-6 text-center">
+            <div class="text-sm font-semibold text-[#1E242B]">没有符合条件的地点</div>
+            <p class="text-xs text-[#5C6672] mt-1">可切换分类、清空搜索，或点右上角「＋ 添加」新地点</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((item) => {
+        const color = CATEGORY_COLORS[item.category] || "#64748B";
+        const isActive = state.activeId === item.id;
+        const isVisited = state.visited.has(item.id);
+        const appUrl = getAmapAppUrl(item);
+        const webUrl = getAmapTransitWebUrl(item);
+        const iconSvg = ICONS[item.icon] || ICONS.pin;
+
+        return `
+          <article
+            data-card-id="${item.id}"
+            class="spot-card cursor-pointer bg-white rounded-2xl p-3.5 border transition-all duration-150 ${
+              isActive
+                ? "border-[#B83B2E] ring-2 ring-[#B83B2E]/15 shadow-md"
+                : "border-[#E6E0D4] hover:border-[#CFC6B6] hover:shadow-sm"
+            }"
+          >
+            <div class="flex items-start gap-3">
+              <div class="relative shrink-0 mt-0.5">
+                <div class="w-9 h-9 rounded-full text-white flex items-center justify-center shadow-sm" style="background:${color};">
+                  <div class="w-[18px] h-[18px]">${iconSvg}</div>
+                </div>
+                ${isVisited ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#2A6F5E] text-white border-2 border-white text-[9px] font-bold flex items-center justify-center">✓</span>` : ""}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-[#1E242B] leading-snug truncate">${esc(item.name)}</h3>
+                    <p class="text-[11px] text-[#5C6672] truncate">${esc(item.subLabel || item.category)}</p>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      data-visit-id="${item.id}"
+                      class="visit-toggle-btn text-[11px] font-semibold px-2 py-1 rounded-lg border transition ${
+                        isVisited
+                          ? "bg-[#2A6F5E]/10 text-[#2A6F5E] border-[#2A6F5E]/30"
+                          : "bg-[#F7F5F0] text-[#5C6672] border-[#E6E0D4] hover:text-[#1E242B]"
+                      }"
+                    >
+                      ${isVisited ? "已打卡" : "打卡"}
+                    </button>
+                    <button
+                      type="button"
+                      data-delete-id="${item.id}"
+                      class="delete-custom-btn text-[11px] text-[#8C959F] hover:text-[#B83B2E] hover:bg-[#B83B2E]/10 px-1.5 py-1 rounded-lg transition"
+                      title="删除此地点"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full text-white" style="background:${color};">${item.category}</span>
+                  ${item.mondayClosed ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">周一闭馆</span>` : ""}
+                  ${item.isCustom ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F7F5F0] text-[#5C6672] border border-[#E6E0D4]">高德添加</span>` : ""}
+                </div>
+
+                <div class="mt-2 space-y-1 text-[11px] text-[#475569]">
+                  <div class="truncate"><span class="text-[#1E242B] font-medium">时间：</span>${esc(item.hours)}</div>
+                  <div class="leading-relaxed"><span class="text-[#1E242B] font-medium">交通：</span>${formatMetroHtml(item.metro)}</div>
+                  <div class="text-[#5C6672] leading-relaxed">${esc(item.tip)}</div>
+                </div>
+
+                <div class="mt-2.5 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-route-id="${item.id}"
+                    class="card-route-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#1677FF] hover:bg-[#0958D9] text-white text-[11px] font-semibold transition shadow-sm"
+                  >
+                    ${ICONS.transit}
+                    <span>公交规划</span>
+                  </button>
+                  <a
+                    href="${appUrl}"
+                    class="transit-link-btn inline-flex items-center justify-center px-2.5 py-1.5 rounded-xl bg-[#1E242B] hover:bg-[#333C46] text-white text-[11px] font-semibold transition"
+                  >
+                    高德App
+                  </a>
+                  <a
+                    href="${webUrl}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="transit-link-btn inline-flex items-center justify-center px-2.5 py-1.5 rounded-xl bg-[#F7F5F0] hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] border border-[#E6E0D4] text-[11px] font-medium transition"
+                  >
+                    网页版
+                  </a>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".spot-card").forEach((card) => {
+        card.addEventListener("click", (e) => {
+          if (e.target.closest(".visit-toggle-btn") || e.target.closest(".transit-link-btn") || e.target.closest(".delete-custom-btn") || e.target.closest(".card-route-btn")) return;
+          focusAttraction(card.dataset.cardId);
+        });
+      });
+
+      listEl.querySelectorAll(".visit-toggle-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          window.toggleVisited(btn.dataset.visitId);
+        });
+      });
+
+      listEl.querySelectorAll(".delete-custom-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          window.deletePlace(btn.dataset.deleteId);
+        });
+      });
+
+      listEl.querySelectorAll(".card-route-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          window.openRouteTo(btn.dataset.routeId);
+        });
+      });
+    }
+
+    function updateProgress() {
+      const done = state.visited.size;
+      const total = getAllPlaces().length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      document.getElementById("header-progress-text").textContent = `${done} / ${total}`;
+      document.getElementById("header-progress-bar").style.width = `${pct}%`;
+      const mobilePill = document.getElementById("mobile-pill-count");
+      if (mobilePill) mobilePill.textContent = `${done}/${total}`;
+      const drawerProg = document.getElementById("mobile-drawer-progress");
+      if (drawerProg) drawerProg.textContent = `已打卡 ${done} / ${total}`;
+    }
+
+    function fitBoundsToItems(items, maxZoom = 14) {
+      if (items.length === 0) return;
+      if (items.length === 1) {
+        map.flyTo([items[0].lat, items[0].lng], 14, { duration: 0.7 });
+        return;
+      }
+      const bounds = L.latLngBounds(items.map((i) => [i.lat, i.lng]));
+      map.flyToBounds(bounds, { padding: [55, 55], maxZoom, duration: 0.75 });
+    }
+
+    function focusAttraction(id) {
+      const item = getAllPlaces().find((a) => a.id === id);
+      if (!item) return;
+      state.activeId = id;
+      const filtered = getFilteredAttractions();
+      renderCards(filtered);
+      highlightActiveMarker(id);
+
+      if (window.innerWidth < 1024 && state.mobileShowList) {
+        setMobileView(false);
+      }
+
+      map.flyTo([item.lat, item.lng], 14, { duration: 0.75 });
+      setTimeout(() => {
+        const marker = markerMap.get(id);
+        if (marker) marker.openPopup();
+      }, 320);
+    }
+
+    window.toggleVisited = async function(id) {
+      const item = getAllPlaces().find(p => p.id === id);
+      if (!item) return;
+      const done = !state.visited.has(id);
+      if (await changeTrip("visit",{id,done})) showToast((done ? "已打卡 " : "已取消打卡 ") + item.name);
+    };
+
+    function setMobileView(showList) {
+      state.mobileShowList = showList;
+      const sidebar = document.getElementById("sidebar-panel");
+      const backdrop = document.getElementById("drawer-backdrop");
+      if (window.innerWidth >= 1024) {
+        sidebar.classList.remove("is-open");
+        if (backdrop) backdrop.classList.add("hidden");
+        return;
+      }
+      sidebar.classList.toggle("is-open", showList);
+      if (backdrop) backdrop.classList.toggle("hidden", !showList);
+    }
+
+    function renderAll(shouldFitBounds = false) {
+      renderCategoryChips();
+      const filtered = getFilteredAttractions();
+      renderSummary(filtered);
+      renderMap(filtered);
+      renderCards(filtered);
+      updateProgress();
+      if (shouldFitBounds && filtered.length > 0) {
+        fitBoundsToItems(filtered);
+      }
+    }
+
+    // Sidebar & Map controls
+    const searchInput = document.getElementById("search-input");
+    const clearSearchBtn = document.getElementById("clear-search-btn");
+    searchInput.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      clearSearchBtn.classList.toggle("hidden", !state.searchQuery);
+      renderAll(false);
+    });
+    clearSearchBtn.addEventListener("click", () => {
+      state.searchQuery = "";
+      searchInput.value = "";
+      clearSearchBtn.classList.add("hidden");
+      renderAll(true);
+    });
+
+    document.querySelectorAll(".layer-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.layer;
+        if (!TILE_LAYERS[key] || state.currentLayer === key) return;
+        map.removeLayer(TILE_LAYERS[state.currentLayer]);
+        TILE_LAYERS[key].addTo(map);
+        state.currentLayer = key;
+        document.querySelectorAll(".layer-btn").forEach((b) => {
+          const isCurrent = b.dataset.layer === key;
+          b.classList.toggle("bg-[#1E242B]", isCurrent);
+          b.classList.toggle("text-white", isCurrent);
+          b.classList.toggle("text-[#5C6672]", !isCurrent);
+          b.classList.toggle("hover:bg-[#F7F5F0]", !isCurrent);
+        });
+      });
+    });
+
+    document.getElementById("btn-fit-all").addEventListener("click", () => {
+      const all = getAllPlaces();
+      fitBoundsToItems(all, 12);
+      showToast(`已缩放至全部 ${all.length} 个地点`);
+    });
+
+    document.getElementById("btn-focus-core").addEventListener("click", () => {
+      const b = APP_CONFIG.coreBounds; const core = getAllPlaces().filter((a) => a.lng > b.minLng && a.lng < b.maxLng && a.lat > b.minLat && a.lat < b.maxLat);
+      fitBoundsToItems(core.length > 0 ? core : getAllPlaces(), 13);
+      showToast(`已聚焦${APP_CONFIG.city}核心城区`);
+    });
+
+    document.getElementById("reset-visited-btn").addEventListener("click", async () => {
+      if (!state.visited.size) return showToast("当前暂无打卡记录");
+      if (confirm("清空所有人的打卡记录？此操作无法撤销。") && await changeTrip("reset")) showToast("已重置共享打卡");
+    });
+
+    const mobileToggleBtn = document.getElementById("mobile-toggle-btn");
+    if (mobileToggleBtn) mobileToggleBtn.addEventListener("click", () => setMobileView(!state.mobileShowList));
+    const mobileOpenBtn = document.getElementById("mobile-drawer-open-btn");
+    if (mobileOpenBtn) mobileOpenBtn.addEventListener("click", () => setMobileView(true));
+    const drawerCloseBtn = document.getElementById("drawer-close-btn");
+    if (drawerCloseBtn) drawerCloseBtn.addEventListener("click", () => setMobileView(false));
+    const drawerBackdrop = document.getElementById("drawer-backdrop");
+    if (drawerBackdrop) drawerBackdrop.addEventListener("click", () => setMobileView(false));
+
+    window.addEventListener("resize", () => {
+      if (window.innerWidth >= 1024) {
+        document.getElementById("sidebar-panel").classList.remove("is-open");
+        if (drawerBackdrop) drawerBackdrop.classList.add("hidden");
+      }
+      map.invalidateSize();
+    });
+
+    // --- Delete & Restore Places ---
+    function syncRestoreButton() {
+      const restoreBtn = document.getElementById("restore-defaults-btn");
+      const hintEl = document.getElementById("footer-hint-text");
+      if (!restoreBtn || !hintEl) return;
+      const hasDeleted = deletedDefaultIds.size > 0;
+      restoreBtn.classList.toggle("hidden", !hasDeleted);
+      hintEl.classList.toggle("hidden", hasDeleted);
+    }
+
+    window.deletePlace = async function(id) {
+      const p = getAllPlaces().find(p => p.id === id);
+      if (!p || !confirm("从大家的地图中删除「" + p.name + "」和对应打卡记录？")) return;
+      if (await changeTrip("remove",{id})) showToast("已删除「" + p.name + "」");
+    };
+
+    document.getElementById("restore-defaults-btn").addEventListener("click",async () => {
+      if (await changeTrip("restore")) showToast("已恢复全部默认地点");
+    });
+
+    // --- Zero-Form Amap POI 2.0 Search & Auto-Fetch ---
+    const addModal = document.getElementById("add-place-modal");
+    const openAddBtn = document.getElementById("open-add-modal-btn");
+    const closeAddBtn = document.getElementById("close-add-modal-btn");
+    const cancelAddBtn = document.getElementById("cancel-add-modal-btn");
+    const placeSearchInput = document.getElementById("place-search-query");
+    const placeSearchBtn = document.getElementById("place-search-btn");
+    const placeSearchStatus = document.getElementById("place-search-status");
+    const placeSearchResults = document.getElementById("place-search-results");
+
+    function openAddModal() {
+      addModal.classList.remove("hidden");
+      setTimeout(() => placeSearchInput.focus(), 80);
+    }
+    function closeAddModal() {
+      addModal.classList.add("hidden");
+    }
+
+    if (openAddBtn) openAddBtn.addEventListener("click", openAddModal);
+    if (closeAddBtn) closeAddBtn.addEventListener("click", closeAddModal);
+    if (cancelAddBtn) cancelAddBtn.addEventListener("click", closeAddModal);
+    if (addModal) {
+      addModal.addEventListener("click", (e) => {
+        if (e.target === addModal) closeAddModal();
+      });
+    }
+
+    function buildReservationAndIntro(poi, category) {
+      const biz = poi.business || {};
+      const typeParts = (poi.type || "").split(";").filter(Boolean);
+      const shortType = typeParts[typeParts.length - 1] || category;
+      const pieces = [];
+
+      if (biz.alias && typeof biz.alias === "string") pieces.push(`别称：${biz.alias}`);
+      else pieces.push(`类型：${shortType}`);
+
+      if (biz.rating && typeof biz.rating === "string" && biz.rating !== "[]") {
+        pieces.push(`高德评分 ${biz.rating}`);
+      }
+      if (biz.cost && typeof biz.cost === "string" && biz.cost !== "[]" && Number(biz.cost) > 0) {
+        const costLabel = category === "餐饮美食" ? "人均" : category === "住宿酒店" ? "参考房价" : "参考消费";
+        pieces.push(`${costLabel} ¥${biz.cost}`);
+      }
+      if (biz.tag && typeof biz.tag === "string") {
+        const tags = biz.tag.split(/[,;，；]/).filter(Boolean).slice(0, 3).join("、");
+        if (tags) pieces.push(`特色：${tags}`);
+      }
+      if (biz.tel && typeof biz.tel === "string" && biz.tel !== "[]") {
+        pieces.push(`电话：${biz.tel.split(";")[0]}`);
+      }
+
+      const fullText = `${poi.name} ${poi.type || ""} ${biz.tag || ""} ${biz.opentime_week || ""}`;
+      if (category === "科教文化" || /博物馆|纪念馆|美术馆|展览馆|科技馆|大学|高校|故居/.test(fullText)) {
+        pieces.push("预约提示：此类场馆通常需提前实名预约");
+      } else if (category === "风景名胜") {
+        pieces.push(/预约/.test(fullText) ? "预约提示：需提前预约" : "预约提示：热门时段建议提前确认购票/预约");
+      } else if (category === "餐饮美食") {
+        pieces.push("用餐提示：热门餐厅饭点可能需要提前取号或订座");
+      } else if (category === "住宿酒店") {
+        pieces.push("入住提示：建议提前确认房态与入住时间");
+      }
+      return pieces.join("；") + "。";
+    }
+
+    async function fetchNearbyTransitFromAmap(lng, lat) {
+      try {
+        const [subData,busData] = await Promise.all([queryMap("metro",{lng,lat}),queryMap("bus",{lng,lat})]);
+        const parts = [];
+        if (subData && subData.status === "1" && Array.isArray(subData.pois) && subData.pois.length > 0) {
+          const seen = new Set();
+          subData.pois.forEach((st) => {
+            const stName = (st.name || "").replace(/\(地铁站\)|（地铁站）/g, "").trim();
+            if (!stName || seen.has(stName)) return;
+            seen.add(stName);
+            const rawLines = typeof st.address === "string" ? st.address : "";
+            const lines = rawLines.split(";").map((x) => x.replace(/\(.*?\)/g, "").trim()).filter(Boolean);
+            const dist = st.distance ? `${st.distance}m` : "";
+            const lineLabel = lines.length > 0 ? lines.join("/") + " " : "地铁 ";
+            parts.push(`${lineLabel}${stName}站${dist ? `(${dist})` : ""}`);
+          });
+        }
+        if (parts.length === 0 && busData && busData.status === "1" && Array.isArray(busData.pois) && busData.pois.length > 0) {
+          const b = busData.pois[0];
+          const bName = (b.name || "").replace(/\(公交站\)|（公交站）/g, "").trim();
+          const routes = typeof b.address === "string" ? b.address.split(";").slice(0, 3).join("、") : "";
+          const dist = b.distance ? `(${b.distance}m)` : "";
+          parts.push(`公交 ${bName}站${dist}${routes ? `：${routes}` : ""}`);
+        }
+        return parts.length > 0 ? parts.slice(0, 2).join(" / ") : "附近 1.5km 暂无地铁站，可用站内公交规划查询";
+      } catch (e) {
+        return "可使用「公交规划」实时查询";
+      }
+    }
+
+    async function addPoiDirectlyFromAmap(poi, btnEl) {
+      const [lngStr, latStr] = (poi.location || "").split(",");
+      const lat = parseFloat(latStr);
+      const lng = parseFloat(lngStr);
+      if (Number.isNaN(lat) || Number.isNaN(lng)) {
+        showToast("该地点缺少坐标，无法添加");
+        return;
+      }
+
+      const existing = getAllPlaces().find((p) => p.name === poi.name);
+      if (existing) {
+        showToast(`「${poi.name}」已在地图中`);
+        closeAddModal();
+        focusAttraction(existing.id);
+        return;
+      }
+
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "读取中...";
+      }
+
+      const metroText = await fetchNearbyTransitFromAmap(lng, lat);
+      const biz = poi.business || {};
+      const openTime = (typeof biz.opentime_week === "string" && biz.opentime_week.trim())
+        || (typeof biz.opentime_today === "string" && biz.opentime_today.trim())
+        || "高德暂未收录营业时间";
+      const mondayClosed = /周一闭馆|周一休息|星期一闭馆/.test(openTime);
+      const fullAddr = `${poi.pname || ""}${poi.cityname === poi.pname ? "" : poi.cityname || ""}${poi.adname || ""}${typeof poi.address === "string" ? poi.address : ""}` || "北京市";
+      const { category, icon } = classifyAmapPoi(poi.type, poi.name);
+      const subType = (poi.type || "").split(";").filter(Boolean).slice(-1)[0] || category;
+
+      const newPlace = {
+        id: "amap_" + (poi.id || Date.now()),
+        icon,
+        name: poi.name,
+        subLabel: `${subType} · ${category}`,
+        category,
+        lat,
+        lng,
+        address: fullAddr,
+        hours: openTime,
+        metro: metroText,
+        mondayClosed,
+        tip: buildReservationAndIntro(poi, category),
+        isCustom: true
+      };
+
+      if (!await changeTrip("add",{place:newPlace})) {
+        btnEl.disabled=false;
+        btnEl.textContent="＋ 添加";
+        return;
+      }
+      state.selectedCategory = "全部";
+      state.searchQuery = "";
+      searchInput.value = "";
+      clearSearchBtn.classList.add("hidden");
+
+      closeAddModal();
+      renderAll(false);
+      syncRestoreButton();
+      focusAttraction(newPlace.id);
+      showToast(`已添加「${newPlace.name}」（${category}）`);
+    }
+
+    async function searchPlacesOnline() {
+      const raw = placeSearchInput.value.trim();
+      if (!raw) {
+        placeSearchStatus.textContent = "请输入要搜索的地点名称，例如：颐和园、四季民福";
+        return;
+      }
+      placeSearchResults.innerHTML = "";
+      placeSearchStatus.textContent = "正在通过高德 POI 2.0 检索...";
+
+      try {
+        let data = await queryMap("search",{q:raw});
+        if (!data || data.status !== "1") {
+          data = await queryMap("fallback",{q:raw});
+          if (data && data.status === "1" && Array.isArray(data.pois)) {
+            data.pois = data.pois.map((p) => ({
+              ...p,
+              business: {
+                rating: p.biz_ext && p.biz_ext.rating,
+                cost: p.biz_ext && p.biz_ext.cost,
+                opentime_week: p.biz_ext && p.biz_ext.open_time,
+                tel: p.tel,
+                tag: p.tag
+              }
+            }));
+          }
+        }
+
+        if (!data || data.status !== "1") {
+          placeSearchStatus.textContent = `高德搜索返回错误：${(data && data.info) || "请稍后重试"}`;
+          return;
+        }
+        const pois = data.pois || [];
+        if (pois.length === 0) {
+          placeSearchStatus.textContent = "高德未找到匹配地点，请换个关键词试试。";
+          return;
+        }
+
+        placeSearchStatus.textContent = `高德找到 ${pois.length} 个地点，点击「添加」自动归类并拉取详情：`;
+        placeSearchResults.innerHTML = pois.map((poi, idx) => {
+          const biz = poi.business || {};
+          const { category } = classifyAmapPoi(poi.type, poi.name);
+          const catColor = CATEGORY_COLORS[category] || "#64748B";
+          const addr = `${poi.adname || ""} ${typeof poi.address === "string" ? poi.address : ""}`.trim();
+          const openPreview = (typeof biz.opentime_today === "string" && biz.opentime_today)
+            || (typeof biz.opentime_week === "string" && biz.opentime_week) || "";
+          const ratingBadge = (biz.rating && typeof biz.rating === "string" && biz.rating !== "[]")
+            ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">★ ${esc(biz.rating)}</span>`
+            : "";
+          return `
+            <div class="p-2.5 rounded-xl bg-[#F7F5F0] border border-[#E6E0D4] flex items-center justify-between gap-2.5">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold text-[#1E242B] truncate">${esc(poi.name)}</span>
+                  <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full text-white shrink-0" style="background:${catColor};">${category}</span>
+                  ${ratingBadge}
+                </div>
+                <div class="text-[11px] text-[#5C6672] truncate mt-0.5">${esc(addr || "北京市")}</div>
+                ${openPreview ? `<div class="text-[10px] text-[#2A6F5E] truncate mt-0.5">时间：${esc(openPreview)}</div>` : ""}
+              </div>
+              <button
+                type="button"
+                data-add-idx="${idx}"
+                class="instant-add-btn px-3 py-1.5 rounded-lg bg-[#B83B2E] hover:bg-[#9E3126] text-white text-[11px] font-semibold transition shrink-0"
+              >
+                ＋ 添加
+              </button>
+            </div>
+          `;
+        }).join("");
+
+        placeSearchResults.querySelectorAll(".instant-add-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const poi = pois[Number(btn.dataset.addIdx)];
+            addPoiDirectlyFromAmap(poi, btn);
+          });
+        });
+      } catch (e) {
+        placeSearchStatus.textContent = "高德接口请求失败，请检查网络连接后重试。";
+      }
+    }
+
+    if (placeSearchBtn) placeSearchBtn.addEventListener("click", searchPlacesOnline);
+    if (placeSearchInput) {
+      placeSearchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          searchPlacesOnline();
+        }
+      });
+    }
+
+    // --- In-App Amap Public Transit Route Planner ---
+    const routeModal = document.getElementById("route-modal");
+    const openRouteBtn = document.getElementById("open-route-modal-btn");
+    const closeRouteBtn = document.getElementById("close-route-modal-btn");
+    const routeDoneBtn = document.getElementById("route-done-btn");
+    const routeOriginSel = document.getElementById("route-origin-select");
+    const routeDestSel = document.getElementById("route-dest-select");
+    const routeSwapBtn = document.getElementById("route-swap-btn");
+    const routePlanBtn = document.getElementById("route-plan-btn");
+    const routeUseGpsBtn = document.getElementById("route-use-gps-btn");
+    const routeClearBtn = document.getElementById("route-clear-btn");
+    const routeStatus = document.getElementById("route-status");
+    const routeResults = document.getElementById("route-results");
+    const activeRoutePill = document.getElementById("active-route-pill");
+    const activeRoutePillText = document.getElementById("active-route-pill-text");
+    const openRouteFromPillBtn = document.getElementById("open-route-from-pill-btn");
+    const clearRoutePillBtn = document.getElementById("clear-route-pill-btn");
+
+    let gpsOrigin = null;
+
+    function populateRouteSelects(defaultOriginId, defaultDestId) {
+      const places = getAllPlaces();
+      const prevO = defaultOriginId || routeOriginSel.value;
+      const prevD = defaultDestId || routeDestSel.value;
+      const gpsOpt = gpsOrigin ? `<option value="__gps__">📍 我的位置（已定位）</option>` : "";
+      routeOriginSel.innerHTML = gpsOpt + places.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+      routeDestSel.innerHTML = places.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+      if (prevO && Array.from(routeOriginSel.options).some((o) => o.value === prevO)) {
+        routeOriginSel.value = prevO;
+      } else if (gpsOrigin) {
+        routeOriginSel.value = "__gps__";
+      }
+      if (prevD && Array.from(routeDestSel.options).some((o) => o.value === prevD)) {
+        routeDestSel.value = prevD;
+      } else if (places.length > 1) {
+        routeDestSel.value = places[1].id;
+      }
+    }
+
+    function openRouteModal(destId = null) {
+      populateRouteSelects(null, destId);
+      routeModal.classList.remove("hidden");
+    }
+    function closeRouteModal() {
+      routeModal.classList.add("hidden");
+    }
+
+    window.openRouteTo = function (destId) {
+      map.closePopup();
+      if (window.innerWidth < 1024) setMobileView(false);
+      openRouteModal(destId);
+    };
+
+    if (openRouteBtn) openRouteBtn.addEventListener("click", () => openRouteModal());
+    if (closeRouteBtn) closeRouteBtn.addEventListener("click", closeRouteModal);
+    if (routeDoneBtn) routeDoneBtn.addEventListener("click", closeRouteModal);
+    if (openRouteFromPillBtn) openRouteFromPillBtn.addEventListener("click", () => routeModal.classList.remove("hidden"));
+    if (routeModal) {
+      routeModal.addEventListener("click", (e) => {
+        if (e.target === routeModal) closeRouteModal();
+      });
+    }
+
+    function clearTransitRoute() {
+      routeLayer.clearLayers();
+      activeRoutePill.classList.add("hidden");
+      showToast("已清除地图上的公交路线");
+    }
+    if (routeClearBtn) routeClearBtn.addEventListener("click", clearTransitRoute);
+    if (clearRoutePillBtn) clearRoutePillBtn.addEventListener("click", clearTransitRoute);
+
+    if (routeSwapBtn) {
+      routeSwapBtn.addEventListener("click", () => {
+        if (routeOriginSel.value === "__gps__") {
+          showToast("当前定位仅适合作为起点");
+          return;
+        }
+        const tmp = routeOriginSel.value;
+        routeOriginSel.value = routeDestSel.value;
+        routeDestSel.value = tmp;
+      });
+    }
+
+    if (routeUseGpsBtn) {
+      routeUseGpsBtn.addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          routeStatus.textContent = "当前浏览器不支持定位，请直接从下拉列表选择起点。";
+          return;
+        }
+        routeStatus.textContent = "正在获取当前位置...";
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const [gcjLat, gcjLng] = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
+            gpsOrigin = { name: "我的位置", lat: gcjLat, lng: gcjLng };
+            populateRouteSelects("__gps__", routeDestSel.value);
+            routeStatus.textContent = "已获取当前位置（已纠偏至 GCJ-02），点击查询路线即可。";
+          },
+          () => {
+            routeStatus.textContent = "未获得定位权限，请直接选择任意地点作为起点。";
+          },
+          { timeout: 8000 }
+        );
+      });
+    }
+
+    function parsePolylineStr(polyStr) {
+      if (!polyStr || typeof polyStr !== "string") return [];
+      return polyStr.split(";").map((pt) => {
+        const [lng, lat] = pt.split(",").map(Number);
+        if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+        return [lat, lng];
+      }).filter(Boolean);
+    }
+
+    function drawTransitOnMap(transit, originPlace, destPlace, summaryLabel) {
+      routeLayer.clearLayers();
+      const allPts = [];
+      (transit.segments || []).forEach((seg) => {
+        if (seg.walking && Array.isArray(seg.walking.steps)) {
+          seg.walking.steps.forEach((step) => {
+            const pts = parsePolylineStr(step.polyline);
+            if (pts.length >= 2) {
+              L.polyline(pts, { color: "#64748B", weight: 4, dashArray: "6, 6", opacity: 0.85 }).addTo(routeLayer);
+              allPts.push(...pts);
+            }
+          });
+        }
+        if (seg.bus && Array.isArray(seg.bus.buslines) && seg.bus.buslines.length > 0) {
+          const bl = seg.bus.buslines[0];
+          const pts = parsePolylineStr(bl.polyline);
+          const lineMatch = (bl.name || "").match(/地铁(\d+|S1)号线/);
+          const color = lineMatch ? (SUBWAY_COLORS[lineMatch[1]] || "#1677FF") : "#1677FF";
+          if (pts.length >= 2) {
+            L.polyline(pts, { color, weight: 6, opacity: 0.92, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+            allPts.push(...pts);
+          }
+        }
+      });
+
+      if (allPts.length >= 2) {
+        map.flyToBounds(L.latLngBounds(allPts), { padding: [60, 60], maxZoom: 15, duration: 0.7 });
+      }
+      activeRoutePillText.textContent = `${originPlace.name} → ${destPlace.name}（${summaryLabel}）`;
+      activeRoutePill.classList.remove("hidden");
+    }
+
+    async function planTransitRoute() {
+      const places = getAllPlaces();
+      const origin = routeOriginSel.value === "__gps__"
+        ? gpsOrigin
+        : places.find((p) => p.id === routeOriginSel.value);
+      const dest = places.find((p) => p.id === routeDestSel.value);
+
+      if (!origin || !dest) {
+        routeStatus.textContent = "请选择有效的起点和终点。";
+        return;
+      }
+      if (origin.id && origin.id === dest.id) {
+        routeStatus.textContent = "起点和终点不能相同。";
+        return;
+      }
+
+      routeStatus.textContent = "正在查询高德公交/地铁路线...";
+      routeResults.innerHTML = "";
+
+      try {
+        const data = await queryMap("route",{
+          from:{lng:origin.lng,lat:origin.lat},to:{lng:dest.lng,lat:dest.lat}
+        });
+        if (data.status !== "1") {
+          routeStatus.textContent = `高德路线规划返回错误：${data.info || "请稍后重试"}`;
+          return;
+        }
+        const transits = (data.route && data.route.transits) || [];
+        if (transits.length === 0) {
+          routeStatus.textContent = "未查询到公交/地铁方案（可能距离过近，建议步行）。";
+          return;
+        }
+
+        const topPlans = transits.slice(0, 4);
+        routeStatus.textContent = `找到 ${topPlans.length} 个推荐方案，点击可在地图上绘制路线：`;
+        routeResults.innerHTML = topPlans.map((tr, idx) => {
+          const mins = Math.max(1, Math.round(Number(tr.duration || 0) / 60));
+          const walkM = Number(tr.walking_distance || 0);
+          const cost = tr.cost ? `¥${Number(tr.cost).toFixed(0)}` : "票价未知";
+          const steps = [];
+          (tr.segments || []).forEach((seg) => {
+            if (seg.bus && seg.bus.buslines && seg.bus.buslines.length > 0) {
+              const bl = seg.bus.buslines[0];
+              const cleanName = (bl.name || "").replace(/\(.*?\)/g, "");
+              const formattedLine = formatMetroHtml(cleanName);
+              const dep = bl.departure_stop ? bl.departure_stop.name : "";
+              const arr = bl.arrival_stop ? bl.arrival_stop.name : "";
+              const stopsCount = bl.via_num ? `（${bl.via_num}站）` : "";
+              steps.push(`<div>${formattedLine} <span class="text-[#5C6672]">${esc(dep)} → ${esc(arr)}${esc(stopsCount)}</span></div>`);
+            }
+          });
+          return `
+            <button
+              type="button"
+              data-plan-idx="${idx}"
+              class="transit-plan-btn w-full text-left p-3 rounded-xl border transition ${idx === 0 ? "bg-blue-50/60 border-[#1677FF]" : "bg-[#F7F5F0] border-[#E6E0D4] hover:bg-[#EFEBE2]"}"
+            >
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="font-bold text-[#1E242B]">方案 ${idx + 1} · 约 ${mins} 分钟</span>
+                <span class="text-[11px] font-medium text-[#5C6672]">步行 ${walkM} m · ${cost}</span>
+              </div>
+              <div class="space-y-1 text-[11px] text-[#1E242B] leading-relaxed">
+                ${steps.join("") || "步行直达"}
+              </div>
+            </button>
+          `;
+        }).join("");
+
+        const firstMins = Math.max(1, Math.round(Number(topPlans[0].duration || 0) / 60));
+        drawTransitOnMap(topPlans[0], origin, dest, `约 ${firstMins} 分钟`);
+
+        routeResults.querySelectorAll(".transit-plan-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.planIdx);
+            const plan = topPlans[idx];
+            const mins = Math.max(1, Math.round(Number(plan.duration || 0) / 60));
+            drawTransitOnMap(plan, origin, dest, `约 ${mins} 分钟`);
+            routeResults.querySelectorAll(".transit-plan-btn").forEach((b, bIdx) => {
+              b.classList.toggle("bg-blue-50/60", bIdx === idx);
+              b.classList.toggle("border-[#1677FF]", bIdx === idx);
+              b.classList.toggle("bg-[#F7F5F0]", bIdx !== idx);
+              b.classList.toggle("border-[#E6E0D4]", bIdx !== idx);
+            });
+            showToast(`已绘制方案 ${idx + 1}（约 ${mins} 分钟）`);
+          });
+        });
+      } catch (e) {
+        routeStatus.textContent = "路线查询失败，请检查网络连接或稍后再试。";
+      }
+    }
+
+    if (routePlanBtn) routePlanBtn.addEventListener("click", planTransitRoute);
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons();
+      }
+      if (!invite) return;
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(invite)) {
+        gateHint.textContent = "邀请链接不完整，请向朋友索取完整链接。";
+        return;
+      }
+      gateHint.textContent = "正在打开共享地图…";
+      refreshTrip();
+      setInterval(refreshTrip, 5000);
+    });
+  </script>
+</body>
+</html>
