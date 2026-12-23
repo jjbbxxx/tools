@@ -1,0 +1,59 @@
+#theme-toggle {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 2px 5px #10172224;
+}
+#theme-toggle svg { width: 16px; height: 16px; }
+#theme-toggle:hover { background: var(--bg-paper); }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-paper: #121a23;
+  --surface: #202c39;
+  --ink: #f2f6fa;
+  --ink-muted: #bdcad7;
+  --border: #394859;
+  --jade: #78d8bb;
+  --cinnabar: #ff958a;
+  scrollbar-color: var(--border) var(--bg-paper);
+}
+html[data-theme="dark"] #theme-toggle { color: #ffd481; }
+html[data-theme="dark"] #map { background: #15212b; }
+
+/* 只处理地图瓦片，保留标记和路线的原色。卫星图仅调低亮度。 */
+html[data-theme="dark"] .leaflet-tile[src*="webrd"] {
+  filter: invert(100%) hue-rotate(180deg) brightness(.87) contrast(.83) saturate(.72);
+}
+html[data-theme="dark"] .leaflet-tile[src*="webst"] { filter: brightness(.75); }
+html[data-theme="dark"] :is(.bg-white, [class~="bg-white/95"], .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip, .leaflet-bar a, .leaflet-control-attribution, .pin-label) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border);
+}
+html[data-theme="dark"] :is([class~="bg-[#F7F5F0]"], [class~="bg-[#EFEBE2]"]) { background: var(--bg-paper); }
+html[data-theme="dark"] :is([class~="bg-[#1E242B]"], .custom-pin-wrap.is-active .pin-label) { background: #385875; }
+html[data-theme="dark"] :is([class~="bg-[#E6E0D4]"], [class~="hover:bg-[#ECE7DC]"]:hover,
+  [class~="hover:bg-[#F7F5F0]"]:hover, .leaflet-bar a:hover) { background: var(--border); }
+html[data-theme="dark"] [class~="bg-[#EFF7F2]"] { background: #173834; }
+html[data-theme="dark"] [class~="bg-blue-50/60"] { background: #193854; }
+html[data-theme="dark"] :is([class~="border-[#E6E0D4]"], [class~="border-[#DCEBE3]"],
+  [class~="border-[#EEEAE0]"], [class~="border-[#1E242B]"]) { border-color: var(--border); }
+html[data-theme="dark"] :is([class~="text-[#1E242B]"], [class~="text-[#334155]"]) { color: var(--ink); }
+html[data-theme="dark"] :is([class~="text-[#5C6672]"], [class~="text-[#475569]"],
+  [class~="text-[#8C959F]"]), html[data-theme="dark"] input::placeholder { color: var(--ink-muted); }
+html[data-theme="dark"] :is([class~="text-[#235E50]"], [class~="text-[#2A6F5E]"]) { color: var(--jade); }
+html[data-theme="dark"] :is([class~="text-[#B83B2E]"], [class~="hover:text-[#B83B2E]"]:hover) { color: var(--cinnabar); }
+html[data-theme="dark"] :is([class~="text-[#1677FF]"], [class~="text-[#2F5D8A]"],
+  .leaflet-control-attribution a) { color: #91c6ff; }
+html[data-theme="dark"] :is(.bg-amber-50, .bg-amber-100) {
+  color: #ffd997;
+  border-color: #89662f;
+  background: #473623;
+}

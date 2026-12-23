@@ -293,7 +293,28 @@
     #trip { height:100dvh; }
     #toast { position:fixed; z-index:9999; max-width:90vw; }
     @media(max-width:1023px) { #map, #map-wrapper {min-height:100dvh;} }
+    .trip-choice {
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+      background: var(--bg-paper);
+      color: var(--ink);
+    }
+    .hotel-row { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--ink-muted); }
+    .hotel-row select { flex:1; width:0; }
+    .hotel-row button { color:white; background:#2A6F5E; border-radius:9px; padding:8px 10px; }
+    .hotel-row button:disabled { opacity:.55; }
+    #place-sort { max-width:110px; font-size:12px !important; }
+    #summary-count-text { white-space:nowrap; }
+    .list-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+    .list-actions button { padding-inline:8px; }
+    #hotel-select, #plan-hotel { font-size:14px !important; }
+    .pin-cluster { font-size:11px; box-shadow:0 1px 5px #14282066; }
+    .custom-pin-wrap:hover { z-index:1500 !important; }
   </style>
+  <link rel="stylesheet" href="./theme.css">
+  <script defer src="./theme.js"></script>
 </head>
 <body>
   <main id="invite-gate" class="fixed inset-0 z-[9998] grid place-items-center bg-[#F7F5F0] p-6">
@@ -382,11 +403,16 @@
           <!-- Populated by JS -->
         </div>
 
-        <!-- Primary Actions Bar -->
-        <div class="flex items-center justify-between gap-2 bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl px-3 py-2 text-xs">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#B83B2E] shrink-0"></i>
-            <span id="summary-count-text" class="text-[#1E242B] font-medium truncate">共 10 个地点</span>
+        <div class="list-actions text-xs">
+          <div class="flex items-center gap-1.5">
+            <span id="summary-count-text" class="text-[#1E242B] font-medium"></span>
+            <select id="place-sort" class="trip-choice" aria-label="地点排序">
+              <option value="smart">智能排序</option>
+              <option value="near">距离最近</option>
+              <option value="hotel">距酒店最近</option>
+              <option value="recent">最近添加</option>
+              <option value="category">按分类</option>
+            </select>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button id="open-route-modal-btn" type="button" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#1677FF] hover:bg-[#0958D9] text-white transition shadow-sm">
@@ -409,7 +435,9 @@
       </div>
 
       <div class="px-3.5 py-2.5 bg-white border-t border-[#E6E0D4] text-xs text-[#5C6672]">
-        持有链接的朋友均可编辑
+        <label class="hotel-row">当前酒店
+          <select class="trip-choice" id="hotel-select" aria-label="选择当前酒店，仅本机"></select>
+        </label>
       </div>
     </aside>
 
@@ -436,6 +464,7 @@
         </div>
 
         <div class="flex flex-col gap-1.5">
+          <button id="theme-toggle" type="button" aria-label="夜间模式"></button>
           <button id="btn-fit-all" type="button" class="inline-flex items-center gap-1.5 bg-white/95 backdrop-blur hover:bg-white border border-[#E6E0D4] rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-medium text-[#1E242B] shadow-md transition" title="查看全部地点">
             <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-[#B83B2E]"></i>
             <span class="hidden sm:inline">全部地点</span>
@@ -520,6 +549,11 @@
 
       <div class="p-4 overflow-y-auto sidebar-scroll space-y-3 text-xs">
         <div class="grid grid-cols-1 gap-2">
+          <div class="hotel-row">
+            <label for="plan-hotel">当前酒店</label>
+            <select id="plan-hotel" class="trip-choice"></select>
+            <button id="hotel-back" type="button" title="从当前位置查询回酒店的公交路线">回酒店</button>
+          </div>
           <div>
             <label class="block text-[11px] font-semibold text-[#1E242B] mb-1">起点</label>
             <div class="flex items-center gap-1.5">
@@ -864,12 +898,14 @@
       customPlaces = data.custom;
       deletedDefaultIds = new Set(data.deleted);
       state.visited = new Set(data.visited);
+      refreshHotels();
       if (!getAllPlaces().some(p => p.id === state.activeId)) state.activeId = null;
       gate.hidden = true;
       document.getElementById("trip").hidden = false;
       renderAll(false);
       if (!routeModal.classList.contains("hidden") || routeKey) populateRouteSelects();
       if (initial) {
+        refreshSortLocation(false);
         map.invalidateSize();
         TILE_LAYERS["gaode-street"].addTo(map);
         fitBoundsToItems(getAllPlaces(), 11);
@@ -1135,14 +1171,13 @@
 
     // 按屏幕像素分组，平移时保持分组稳定。选中地点优先作为组的锚点。
     function groupPlaces(places, zoom) {
-      const gap = zoom < 12 ? 46 : zoom < 15 ? 48 : 52;
+      const gap = zoom < 12 ? 12 : zoom < 14 ? 15 : 18;
       const groups = [];
       const ordered = [...places].sort((a, b) =>
         Number(b.id === state.activeId) - Number(a.id === state.activeId));
       for (const item of ordered) {
         const point = map.project([item.lat, item.lng], zoom);
-        const near = groups.find(g =>
-          Math.abs(g.point.x - point.x) < gap && Math.abs(g.point.y - point.y) < gap);
+        const near = groups.find(g => g.point.distanceTo(point) < gap);
         if (near) near.items.push(item);
         else groups.push({ point, items: [item] });
       }
@@ -1177,14 +1212,14 @@
     function renderMap(filtered) {
       markersLayer.clearLayers();
       const zoom = Math.round(map.getZoom());
-      const size = zoom < 12 ? 22 : zoom < 14 ? 28 : zoom < 16 ? 32 : 36;
+      const size = zoom < 12 ? 20 : zoom < 14 ? 24 : zoom < 16 ? 30 : 36;
       for (const {items} of groupPlaces(filtered, zoom)) {
         const item = items[0];
         const active = state.activeId === item.id;
         const visited = state.visited.has(item.id);
         const color = CATEGORY_COLORS[item.category] || "#64748B";
         const grouped = items.length > 1;
-        const diameter = grouped ? 34 : active ? 36 : size;
+        const diameter = grouped ? Math.min(30, size + 4) : active ? Math.min(36, size + 6) : size;
         const title = grouped ? `附近 ${items.length} 个地点，点击展开` : item.name;
         const symbol = grouped
           ? `<div class="pin-cluster">${items.length}</div>`
@@ -1229,6 +1264,7 @@
         if (label) label.hidden = false;
         return {rect, label};
       }).filter(e => e.label);
+      const crowded = map.getZoom() < 14;
       const sizes = entries.map(e => e.label.getBoundingClientRect());
       entries.forEach(({rect, label}, i) => {
         const {width, height} = sizes[i];
@@ -1237,6 +1273,7 @@
         const y = (top + bottom - height) / 2;
         const candidates = [[x, bottom + 9], [x, top - height - 9],
           [right + 9, y], [left - width - 9, y]];
+        if (crowded && !label.parentElement.classList.contains("is-active")) candidates.length = 1;
         const free = candidates.find(([l, t]) =>
           l >= viewport.left + 3 && l + width <= viewport.right - 3 &&
           t >= viewport.top + 3 && t + height <= viewport.bottom - 3 &&
@@ -1275,6 +1312,105 @@
       countEl.textContent = filtered.length === 0 ? "未找到匹配地点" : `共 ${filtered.length} 个地点`;
     }
 
+    const sortSelect = document.getElementById("place-sort");
+    const hotelSelect = document.getElementById("hotel-select");
+    const planHotel = document.getElementById("plan-hotel");
+    const hotelBack = document.getElementById("hotel-back");
+    function preference(key, value) {
+      try {
+        if (value !== undefined) localStorage.setItem("travel." + key, value);
+        return localStorage.getItem("travel." + key);
+      } catch { return null; }
+    }
+    sortSelect.value = preference("sort") || "smart";
+    if (!sortSelect.value) sortSelect.value = "smart";
+    let hotelId = preference("hotel") || "";
+    let hotel = null;
+    let myPosition = null;
+
+    function refreshHotels() {
+      const places = getAllPlaces();
+      hotel = places.find(p => p.id === hotelId);
+      if (!hotel && hotelId) {
+        hotelId = "";
+        preference("hotel", "");
+      }
+      const options = [...places].sort((a,b) =>
+        Number(b.category === "住宿酒店") - Number(a.category === "住宿酒店")
+      ).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+      for (const select of [hotelSelect, planHotel]) {
+        select.innerHTML = '<option value="">选择已添加的地点</option>' + options;
+        select.value = hotelId;
+      }
+      hotelBack.hidden = !hotel;
+    }
+
+    for (const select of [hotelSelect, planHotel]) {
+      select.addEventListener("change", () => {
+        hotelId = select.value;
+        preference("hotel", hotelId);
+        refreshHotels();
+        renderCards(getFilteredAttractions());
+        populateRouteSelects();
+        showToast(hotel ? "已在本机设置当前酒店" : "已取消当前酒店");
+      });
+    }
+
+    function locate() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) return reject();
+        navigator.geolocation.getCurrentPosition(pos => {
+          const [lat, lng] = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
+          resolve({name:"我的位置", lat, lng});
+        }, reject, {timeout:8000, maximumAge:30000});
+      });
+    }
+
+    async function refreshSortLocation(explicit) {
+      if (!["near","smart"].includes(sortSelect.value)) return;
+      try {
+        if (!explicit && (await navigator.permissions?.query({name:"geolocation"}))?.state !== "granted") return;
+        myPosition = await locate();
+        renderCards(getFilteredAttractions());
+      } catch {
+        if (explicit) showToast(hotel ? "定位不可用，暂按距酒店远近排序" : "定位不可用，暂按最近添加排序");
+      }
+    }
+
+    sortSelect.addEventListener("change", () => {
+      preference("sort", sortSelect.value);
+      if (sortSelect.value === "hotel" && !hotel) {
+        showToast("请先在列表底部选择当前酒店");
+        hotelSelect.focus();
+      }
+      renderCards(getFilteredAttractions());
+      document.getElementById("cards-list").scrollTop = 0;
+      refreshSortLocation(true);
+    });
+
+    function sortedCards(filtered) {
+      const mode = sortSelect.value;
+      const reference = mode === "hotel" ? hotel : myPosition || hotel;
+      const rows = filtered.map((item, index) => ({
+        item, index, distance: reference ? map.distance(reference, item) : null
+      }));
+      const categories = Object.keys(CATEGORY_COLORS);
+      rows.sort((a,b) => {
+        if (mode === "recent") return b.index - a.index;
+        if (mode === "category") return categories.indexOf(a.item.category) - categories.indexOf(b.item.category);
+        if (mode === "smart") {
+          const visited = Number(state.visited.has(a.item.id)) - Number(state.visited.has(b.item.id));
+          if (visited) return visited;
+        }
+        return reference ? a.distance - b.distance : b.index - a.index;
+      });
+      return rows.map(({item, distance}) => {
+        const units = distance < 1000 ? Math.round(distance) + " m" : (distance / 1000).toFixed(1) + " km";
+        const caption = !reference || item === reference ? "" : (reference === hotel ? "距酒店 " : "距我 ") + units;
+        return {item, caption};
+      });
+    }
+
     function renderCards(filtered) {
       const listEl = document.getElementById("cards-list");
       if (filtered.length === 0) {
@@ -1287,7 +1423,7 @@
         return;
       }
 
-      listEl.innerHTML = filtered.map((item) => {
+      listEl.innerHTML = sortedCards(filtered).map(({item, caption}) => {
         const color = CATEGORY_COLORS[item.category] || "#64748B";
         const isActive = state.activeId === item.id;
         const isVisited = state.visited.has(item.id);
@@ -1342,6 +1478,8 @@
                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                   <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full text-white" style="background:${color};">${item.category}</span>
                   ${item.mondayClosed ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">周一闭馆</span>` : ""}
+                  ${item === hotel ? '<span class="text-[11px] text-[#2A6F5E] font-semibold">当前酒店</span>' : ""}
+                  ${caption ? `<span class="text-[11px] text-[#5C6672]" title="直线距离">${caption}</span>` : ""}
                   ${item.isCustom ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F7F5F0] text-[#5C6672] border border-[#E6E0D4]">高德添加</span>` : ""}
                 </div>
 
@@ -1846,12 +1984,13 @@
     routeDestSel.addEventListener("change", syncRouteSelection);
 
     function populateRouteSelects(defaultOriginId, defaultDestId) {
-      const places = getAllPlaces();
+      const places = getAllPlaces().sort((a,b) => Number(b.id === hotelId) - Number(a.id === hotelId));
       const prevO = defaultOriginId || routeOriginSel.value;
       const prevD = defaultDestId || routeDestSel.value;
-      const gpsOpt = gpsOrigin ? `<option value="__gps__">我的位置（已定位）</option>` : "";
-      routeOriginSel.innerHTML = gpsOpt + places.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
-      routeDestSel.innerHTML = places.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+      const gpsOpt = gpsOrigin ? '<option value="__gps__">我的位置（已定位）</option>' : "";
+      const options = places.map(p => `<option value="${p.id}">${p === hotel ? "当前酒店 · " : ""}${esc(p.name)}</option>`);
+      routeDestSel.innerHTML = options.join("");
+      routeOriginSel.innerHTML = options.slice(0, hotel ? 1 : 0).join("") + gpsOpt + options.slice(hotel ? 1 : 0).join("");
       if (prevO && Array.from(routeOriginSel.options).some((o) => o.value === prevO)) {
         routeOriginSel.value = prevO;
       } else if (gpsOrigin) {
@@ -1916,35 +2055,36 @@
 
     function setLocating(pending) {
       locating = pending;
-      for (const control of [routeOriginSel, routeUseGpsBtn, routeSwapBtn, routePlanBtn]) {
+      for (const control of [routeOriginSel, routeDestSel, routeUseGpsBtn, routeSwapBtn, routePlanBtn, hotelBack, planHotel, hotelSelect]) {
         control.disabled = pending;
       }
       syncRouteSelection();
     }
 
-    if (routeUseGpsBtn) {
-      routeUseGpsBtn.addEventListener("click", () => {
-        if (!navigator.geolocation) {
-          routeStatus.textContent = "当前浏览器不支持定位，请直接从下拉列表选择起点。";
-          return;
-        }
-        setLocating(true);
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const [gcjLat, gcjLng] = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
-            gpsOrigin = { name: "我的位置", lat: gcjLat, lng: gcjLng };
-            setLocating(false);
-            populateRouteSelects("__gps__", routeDestSel.value);
-            routeStatus.textContent = "已获取当前位置（已纠偏至 GCJ-02），点击查询路线即可。";
-          },
-          () => {
-            setLocating(false);
-            routeStatus.textContent = "未获得定位权限，请直接选择任意地点作为起点。";
-          },
-          { timeout: 8000 }
-        );
-      });
+    async function useLocation(backToHotel) {
+      const target = backToHotel ? hotelId : routeDestSel.value;
+      routeDestSel.value = target;
+      setLocating(true);
+      try {
+        gpsOrigin = await locate();
+        myPosition = gpsOrigin;
+      } catch {
+        setLocating(false);
+        routeStatus.textContent = "无法定位，请手动选择起点。";
+        return;
+      }
+      setLocating(false);
+      renderCards(getFilteredAttractions());
+      if (!getAllPlaces().some(p => p.id === target)) {
+        routeStatus.textContent = "终点已删除，请重新选择。";
+        return;
+      }
+      populateRouteSelects("__gps__", target);
+      if (backToHotel) planTransitRoute();
+      else routeStatus.textContent = "已获取当前位置，点击查询路线即可。";
     }
+    routeUseGpsBtn.addEventListener("click", () => useLocation(false));
+    hotelBack.addEventListener("click", () => useLocation(true));
 
     function parsePolylineStr(polyStr) {
       if (!polyStr || typeof polyStr !== "string") return [];
