@@ -1240,11 +1240,7 @@
         marker.getElement().setAttribute("aria-label", title);
         marker.on("click", () => {
           if (grouped) return expandCluster(items);
-          state.activeId = item.id;
-          renderMap(filtered);
-          renderCards(filtered);
-          scrollToCard(item.id);
-          showPlacePopup(item.id);
+          focusAttraction(item.id);
         });
       }
       scheduleLabels();
