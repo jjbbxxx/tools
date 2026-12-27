@@ -8,7 +8,7 @@ if (!TRIP_INVITE || !/^[\w-]{43}$/.test(TRIP_INVITE) || !AMAP_KEY || !STATE_DIRE
 const auth = Buffer.from('Bearer ' + TRIP_INVITE);
 const db = new DatabaseSync(STATE_DIRECTORY + '/trip.sqlite');
 db.exec(`CREATE TABLE IF NOT EXISTS trip(id INTEGER PRIMARY KEY CHECK(id=1), rev INTEGER, data TEXT);
-INSERT OR IGNORE INTO trip VALUES(1,0,'{"custom":[],"deleted":[],"visited":[],"overrides":{}}')`);
+INSERT OR IGNORE INTO trip VALUES(1,0,'{"custom":[],"deleted":[],"visited":[],"overrides":{},"plans":[]}')`);
 const read = db.prepare('SELECT rev,data FROM trip WHERE id=1');
 const save = db.prepare('UPDATE trip SET data=?,rev=rev+1 WHERE id=1 AND rev=?');
 const defaults = new Set(['tiananmen','forbidden-city','temple-of-heaven','shichahai','beihai','798','namoc','wangfujing','sanlitun','shougang']);
@@ -33,14 +33,31 @@ function place(p) {
   check(result.name);
   return result;
 }
+function plan(p) {
+  check(p && typeof p === 'object');
+  check(typeof p.id === 'string' && /^plan_[a-zA-Z0-9_-]{8,80}$/.test(p.id), '计划编号无效');
+  check(typeof p.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date), '日期格式无效');
+  for (const k of ['start','end','reservationTime']) {
+    check(p[k] === '' || (typeof p[k] === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(p[k])), '时间格式无效');
+  }
+  check(!p.placeId || typeof p.placeId === 'string', '地点格式无效');
+  for (const k of ['title','note']) check(typeof p[k] === 'string');
+  check(['reserved','pending','none'].includes(p.reservationStatus), '预约状态无效');
+  return {
+    id:p.id, date:p.date, start:p.start || '', end:p.end || '', placeId:p.placeId || '',
+    title:p.title.trim().slice(0,140), reservationStatus:p.reservationStatus,
+    reservationTime:p.reservationTime || '', note:p.note.trim().slice(0,300), done:!!p.done
+  };
+}
 // 每次只应用单个操作。整个读写段同步执行，删除、重置和恢复要求最新版本。
 function change(b) {
   const {rev,data}=read.get();
   const s=JSON.parse(data);
   if (!s.overrides || typeof s.overrides !== 'object' || Array.isArray(s.overrides)) s.overrides={};
+  if (!Array.isArray(s.plans)) s.plans=[];
   const id=b.id;
   const exists=defaults.has(id)?!s.deleted.includes(id):s.custom.some(p=>p.id===id);
-  if (['edit','remove','reset','restore'].includes(b.action)) check(rev===b.rev,'地图刚有更新，请确认后重试',409);
+  if (['edit','remove','reset','restore','plan_add','plan_edit','plan_remove','plan_toggle'].includes(b.action)) check(rev===b.rev,'地图刚有更新，请确认后重试',409);
   switch(b.action) {
     case 'add': {
       const p=place(b.place);
@@ -79,6 +96,33 @@ function change(b) {
       break;
     case 'reset': s.visited=[]; break;
     case 'restore': s.deleted=[]; break;
+    case 'plan_add': {
+      check(s.plans.length < 1000, '每日计划数量已达上限');
+      const p=plan(b.plan);
+      check(!s.plans.some(x=>x.id===p.id), '计划编号重复', 409);
+      s.plans.push(p);
+      break;
+    }
+    case 'plan_edit': {
+      const index=s.plans.findIndex(x=>x.id===b.plan?.id);
+      check(index>=0, '计划不存在', 409);
+      s.plans[index]=plan(b.plan);
+      break;
+    }
+    case 'plan_remove': {
+      check(typeof b.planId==='string', '计划编号无效');
+      const before=s.plans.length;
+      s.plans=s.plans.filter(x=>x.id!==b.planId);
+      check(s.plans.length!==before, '计划不存在', 409);
+      break;
+    }
+    case 'plan_toggle': {
+      check(typeof b.planId==='string' && typeof b.done==='boolean', '计划格式错误');
+      const p=s.plans.find(x=>x.id===b.planId);
+      check(p, '计划不存在', 409);
+      p.done=b.done;
+      break;
+    }
     default: check(false);
   }
   check(save.run(JSON.stringify(s),rev).changes===1,'请刷新重试',409);

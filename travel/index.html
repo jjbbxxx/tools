@@ -410,13 +410,16 @@
               <option value="smart">智能排序</option>
               <option value="near">距离最近</option>
               <option value="hotel">距酒店最近</option>
-              <option value="recent">最近添加</option>
+              <option value="time">按开放时间</option>
               <option value="category">按分类</option>
             </select>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button id="open-route-modal-btn" type="button" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#1677FF] hover:bg-[#0958D9] text-white transition shadow-sm">
               <span>公交规划</span>
+            </button>
+            <button id="open-plan-modal-btn" type="button" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#2A6F5E] hover:bg-[#235E50] text-white transition shadow-sm">
+              <span>每日计划</span>
             </button>
             <button id="open-add-modal-btn" type="button" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#B83B2E] hover:bg-[#9E3126] text-white transition shadow-sm">
               <span>＋ 添加</span>
@@ -560,6 +563,42 @@
           <button id="save-edit-place-btn" type="submit" class="px-4 py-2 rounded-xl bg-[#2867A8] hover:bg-[#1F568D] text-white text-xs font-semibold transition">保存修改</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <div id="plan-modal" class="hidden fixed inset-0 z-[715] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
+    <div class="bg-white w-full max-w-2xl rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[#E6E0D4] bg-[#F7F5F0] shrink-0">
+        <div>
+          <h2 class="text-sm font-bold text-[#1E242B]">每日计划</h2>
+          <p class="text-[11px] text-[#5C6672]">所有邀请链接持有者共用这一份计划，修改会自动同步</p>
+        </div>
+        <button id="close-plan-modal-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">×</button>
+      </div>
+      <div class="p-4 overflow-y-auto sidebar-scroll space-y-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="plan-prev-day-btn" type="button" class="px-3 py-1.5 rounded-lg border border-[#E6E0D4] bg-white hover:bg-[#F7F5F0]">前一天</button>
+          <input id="plan-date-input" type="date" class="trip-choice flex-1 min-w-[150px]" />
+          <button id="plan-next-day-btn" type="button" class="px-3 py-1.5 rounded-lg border border-[#E6E0D4] bg-white hover:bg-[#F7F5F0]">后一天</button>
+          <button id="plan-today-btn" type="button" class="px-3 py-1.5 rounded-lg bg-[#2A6F5E] text-white hover:bg-[#235E50]">今天</button>
+        </div>
+        <div id="plan-list" class="space-y-2"></div>
+        <form id="plan-form" class="rounded-2xl border border-[#E6E0D4] bg-[#F7F5F0] p-3 space-y-2.5">
+          <div class="flex items-center justify-between"><strong id="plan-form-title" class="text-xs">添加当天计划</strong><button id="plan-cancel-edit-btn" type="button" class="hidden text-[11px] text-[#5C6672]">取消编辑</button></div>
+          <div class="grid grid-cols-2 gap-2">
+            <label>开始时间<input id="plan-start-input" type="time" class="trip-choice mt-1 w-full" /></label>
+            <label>结束时间<input id="plan-end-input" type="time" class="trip-choice mt-1 w-full" /></label>
+          </div>
+          <label>地点<select id="plan-place-input" class="trip-choice mt-1 w-full"></select></label>
+          <label>活动名称<input id="plan-title-input" maxlength="140" class="trip-choice mt-1 w-full" placeholder="例如：故宫参观、午餐、回酒店休息" /></label>
+          <div class="grid grid-cols-2 gap-2">
+            <label>预约状态<select id="plan-status-input" class="trip-choice mt-1 w-full"><option value="none">无需预约</option><option value="pending">待预约</option><option value="reserved">已预约</option></select></label>
+            <label>预约时间<input id="plan-reservation-input" type="time" class="trip-choice mt-1 w-full" /></label>
+          </div>
+          <label>备注<textarea id="plan-note-input" maxlength="300" rows="2" class="trip-choice mt-1 w-full resize-y" placeholder="入场方式、集合地点或其他提醒"></textarea></label>
+          <button type="submit" class="w-full py-2 rounded-xl bg-[#2A6F5E] hover:bg-[#235E50] text-white font-semibold">保存计划</button>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -889,7 +928,7 @@
     const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
     const gate = document.getElementById("invite-gate");
     const gateHint = document.getElementById("invite-hint");
-    let customPlaces = [], deletedDefaultIds = new Set(), placeOverrides = {};
+    let customPlaces = [], deletedDefaultIds = new Set(), placeOverrides = {}, sharedPlans = [];
     let revision = -1, syncing = false, denied = false;
 
     function esc(value) {
@@ -927,12 +966,17 @@
       customPlaces = data.custom;
       deletedDefaultIds = new Set(data.deleted);
       placeOverrides = data.overrides && typeof data.overrides === "object" ? data.overrides : {};
+      sharedPlans = Array.isArray(data.plans) ? data.plans : [];
       state.visited = new Set(data.visited);
       refreshHotels();
       if (!getAllPlaces().some(p => p.id === state.activeId)) state.activeId = null;
       gate.hidden = true;
       document.getElementById("trip").hidden = false;
       renderAll(false);
+      if (planModal && !planModal.classList.contains("hidden")) {
+        populatePlanPlaces();
+        renderPlans();
+      }
       if (!routeModal.classList.contains("hidden") || routeKey) populateRouteSelects();
       if (initial) {
         refreshSortLocation(false);
@@ -1131,8 +1175,8 @@
                 </button>
                 <button
                   type="button"
-                  onclick="window.editPlace('${item.id}')"
-                  class="py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-white border border-[#E6E0D4] text-[#2867A8] hover:bg-blue-50 transition"
+                  data-edit-id="${item.id}"
+                  class="popup-edit-place-btn py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-white border border-[#E6E0D4] text-[#2867A8] hover:bg-blue-50 transition"
                 >
                   编辑
                 </button>
@@ -1408,7 +1452,7 @@
         myPosition = await locate();
         renderCards(getFilteredAttractions());
       } catch {
-        if (explicit) showToast(hotel ? "定位不可用，暂按距酒店远近排序" : "定位不可用，暂按最近添加排序");
+        if (explicit) showToast(hotel ? "定位不可用，暂按距酒店远近排序" : "定位不可用");
       }
     }
 
@@ -1430,8 +1474,18 @@
         item, index, distance: reference ? map.distance(reference, item) : null
       }));
       const categories = Object.keys(CATEGORY_COLORS);
+      const parseOpenTime = (hours) => {
+        const match = String(hours || "").match(/(?:^|[^\d])(\d{1,2})[:：](\d{2})/);
+        if (!match) return Infinity;
+        return Number(match[1]) * 60 + Number(match[2]);
+      };
       rows.sort((a,b) => {
-        if (mode === "recent") return b.index - a.index;
+        if (mode === "time") {
+          const ta = parseOpenTime(a.item.hours);
+          const tb = parseOpenTime(b.item.hours);
+          if (ta !== tb) return ta - tb;
+          return a.item.name.localeCompare(b.item.name, "zh-CN");
+        }
         if (mode === "category") return categories.indexOf(a.item.category) - categories.indexOf(b.item.category);
         if (mode === "smart") {
           const visited = Number(state.visited.has(a.item.id)) - Number(state.visited.has(b.item.id));
@@ -1575,13 +1629,6 @@
         });
       });
 
-      listEl.querySelectorAll(".edit-place-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          window.editPlace(btn.dataset.editId);
-        });
-      });
-
       listEl.querySelectorAll(".card-route-btn").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -1589,6 +1636,15 @@
         });
       });
     }
+
+    // 编辑按钮统一由页面级事件处理，动态卡片和 Leaflet 弹窗都能使用。
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest(".edit-place-btn, .popup-edit-place-btn");
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.editPlace(btn.dataset.editId);
+    }, true);
 
     function updateProgress() {
       const done = state.visited.size;
@@ -1771,6 +1827,129 @@
         closeEditPlace();
         showToast("地点信息已更新");
       }
+    });
+
+    // --- Shared daily plans ---
+    const planModal = document.getElementById("plan-modal");
+    const planDateInput = document.getElementById("plan-date-input");
+    const planList = document.getElementById("plan-list");
+    const planForm = document.getElementById("plan-form");
+    const planStartInput = document.getElementById("plan-start-input");
+    const planEndInput = document.getElementById("plan-end-input");
+    const planPlaceInput = document.getElementById("plan-place-input");
+    const planTitleInput = document.getElementById("plan-title-input");
+    const planStatusInput = document.getElementById("plan-status-input");
+    const planReservationInput = document.getElementById("plan-reservation-input");
+    const planNoteInput = document.getElementById("plan-note-input");
+    const planFormTitle = document.getElementById("plan-form-title");
+    const planCancelEditBtn = document.getElementById("plan-cancel-edit-btn");
+    let editingPlanId = null;
+    let planDate = new Date().toISOString().slice(0, 10);
+
+    function planDateLabel(date) {
+      const d = new Date(`${date}T00:00:00`);
+      return `${d.getMonth() + 1}月${d.getDate()}日 周${"日一二三四五六"[d.getDay()]}`;
+    }
+    function resetPlanForm() {
+      editingPlanId = null;
+      planForm.reset();
+      planStatusInput.value = "none";
+      planFormTitle.textContent = "添加当天计划";
+      planCancelEditBtn.classList.add("hidden");
+    }
+    function populatePlanPlaces() {
+      const current = planPlaceInput.value;
+      planPlaceInput.innerHTML = '<option value="">自定义活动，不绑定地点</option>' +
+        getAllPlaces().map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+      if ([...planPlaceInput.options].some(o => o.value === current)) planPlaceInput.value = current;
+    }
+    function planDisplayName(item) {
+      if (item.title) return item.title;
+      if (item.placeId) return getAllPlaces().find(p => p.id === item.placeId)?.name || "地点已删除";
+      return "未命名活动";
+    }
+    function renderPlans() {
+      if (!planList) return;
+      const rows = sharedPlans.filter(p => p.date === planDate).sort((a,b) => {
+        const ta = a.start || "99:99", tb = b.start || "99:99";
+        return ta.localeCompare(tb) || planDisplayName(a).localeCompare(planDisplayName(b), "zh-CN");
+      });
+      planList.innerHTML = rows.length ? rows.map(p => {
+        const time = p.start ? `${p.start}${p.end ? `–${p.end}` : ""}` : "时间待定";
+        const status = p.reservationStatus === "reserved" ? "已预约" : p.reservationStatus === "pending" ? "待预约" : "无需预约";
+        const placeMissing = p.placeId && !getAllPlaces().some(x => x.id === p.placeId);
+        return `<article class="rounded-2xl border ${p.done ? "border-[#2A6F5E]/30 bg-[#F1F8F4]" : "border-[#E6E0D4] bg-white"} p-3">
+          <div class="flex items-start gap-3">
+            <button type="button" data-plan-toggle="${esc(p.id)}" class="mt-0.5 w-6 h-6 rounded-full border ${p.done ? "bg-[#2A6F5E] border-[#2A6F5E] text-white" : "border-[#CFC6B6] text-transparent"}">✓</button>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-start justify-between gap-2"><div><div class="text-[11px] text-[#5C6672]">${esc(time)}</div><div class="text-sm font-bold ${p.done ? "line-through text-[#5C6672]" : "text-[#1E242B]"}">${esc(planDisplayName(p))}</div></div><span class="shrink-0 text-[10px] px-2 py-1 rounded-full ${p.reservationStatus === "reserved" ? "bg-[#E8F4EE] text-[#2A6F5E]" : "bg-[#F7F5F0] text-[#5C6672]"}">${status}${p.reservationTime ? ` · ${esc(p.reservationTime)}` : ""}</span></div>
+              ${p.placeId ? `<div class="text-[11px] mt-1 ${placeMissing ? "text-amber-700" : "text-[#5C6672]"}">${placeMissing ? "地点已删除" : "已绑定地图地点"}</div>` : ""}
+              ${p.note ? `<div class="text-[11px] text-[#5C6672] mt-1 leading-relaxed">${esc(p.note)}</div>` : ""}
+              <div class="flex items-center gap-2 mt-2"><button type="button" data-plan-edit="${esc(p.id)}" class="text-[11px] font-semibold text-[#2867A8]">编辑</button><button type="button" data-plan-remove="${esc(p.id)}" class="text-[11px] font-semibold text-[#B83B2E]">删除</button></div>
+            </div>
+          </div>
+        </article>`;
+      }).join("") : `<div class="rounded-2xl border border-dashed border-[#D7D0C2] p-7 text-center text-[#5C6672]">${esc(planDateLabel(planDate))} 还没有安排</div>`;
+    }
+    function openPlanModal() {
+      planDateInput.value = planDate;
+      populatePlanPlaces();
+      renderPlans();
+      planModal.classList.remove("hidden");
+    }
+    function closePlanModal() {
+      planModal.classList.add("hidden");
+      resetPlanForm();
+    }
+    function shiftPlanDate(days) {
+      const d = new Date(`${planDate}T00:00:00`);
+      d.setDate(d.getDate() + days);
+      planDate = d.toISOString().slice(0, 10);
+      planDateInput.value = planDate;
+      resetPlanForm();
+      renderPlans();
+    }
+    function editPlan(id) {
+      const p = sharedPlans.find(x => x.id === id);
+      if (!p) return;
+      editingPlanId = id;
+      planDate = p.date;
+      planDateInput.value = planDate;
+      populatePlanPlaces();
+      planStartInput.value = p.start || "";
+      planEndInput.value = p.end || "";
+      planPlaceInput.value = p.placeId || "";
+      planTitleInput.value = p.title || "";
+      planStatusInput.value = p.reservationStatus || "none";
+      planReservationInput.value = p.reservationTime || "";
+      planNoteInput.value = p.note || "";
+      planFormTitle.textContent = "编辑计划";
+      planCancelEditBtn.classList.remove("hidden");
+      renderPlans();
+    }
+    document.getElementById("open-plan-modal-btn").addEventListener("click", openPlanModal);
+    document.getElementById("close-plan-modal-btn").addEventListener("click", closePlanModal);
+    document.getElementById("plan-prev-day-btn").addEventListener("click", () => shiftPlanDate(-1));
+    document.getElementById("plan-next-day-btn").addEventListener("click", () => shiftPlanDate(1));
+    document.getElementById("plan-today-btn").addEventListener("click", () => { planDate = new Date().toISOString().slice(0, 10); planDateInput.value = planDate; resetPlanForm(); renderPlans(); });
+    planDateInput.addEventListener("change", () => { planDate = planDateInput.value || planDate; resetPlanForm(); renderPlans(); });
+    planCancelEditBtn.addEventListener("click", resetPlanForm);
+    planModal.addEventListener("click", e => { if (e.target === planModal) closePlanModal(); });
+    planList.addEventListener("click", async e => {
+      const toggle = e.target.closest("[data-plan-toggle]");
+      const edit = e.target.closest("[data-plan-edit]");
+      const remove = e.target.closest("[data-plan-remove]");
+      if (toggle) {
+        const p = sharedPlans.find(x => x.id === toggle.dataset.planToggle);
+        if (p && await changeTrip("plan_toggle", {planId:p.id, done:!p.done})) renderPlans();
+      } else if (edit) editPlan(edit.dataset.planEdit);
+      else if (remove && await changeTrip("plan_remove", {planId:remove.dataset.planRemove})) { resetPlanForm(); renderPlans(); }
+    });
+    planForm.addEventListener("submit", async e => {
+      e.preventDefault();
+      const payload = {id: editingPlanId || `plan_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, date:planDate, start:planStartInput.value, end:planEndInput.value, placeId:planPlaceInput.value, title:planTitleInput.value.trim(), reservationStatus:planStatusInput.value, reservationTime:planReservationInput.value, note:planNoteInput.value.trim(), done: editingPlanId ? !!sharedPlans.find(x => x.id === editingPlanId)?.done : false};
+      const ok = await changeTrip(editingPlanId ? "plan_edit" : "plan_add", editingPlanId ? {plan:payload} : {plan:payload});
+      if (ok) { resetPlanForm(); renderPlans(); showToast("每日计划已同步"); }
     });
 
     // --- Zero-Form Amap POI 2.0 Search & Auto-Fetch ---
