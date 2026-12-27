@@ -189,6 +189,7 @@ http.createServer(async (req,res)=>{
         if (b.rev===rev) return send(200,{rev});
         const s=JSON.parse(data);
         if (!s.overrides || typeof s.overrides !== 'object' || Array.isArray(s.overrides)) s.overrides={};
+        if (!Array.isArray(s.plans)) s.plans=[];
         return send(200,{rev,...s});
       }
       case '/api/travel/change': return send(200,change(b));
