@@ -6,10 +6,10 @@
   <title>旅行地图 · 北京</title>
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./leaflet.css">
-  <script src="./leaflet.js"></script>
-  <script src="./lucide.min.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=d5a87916cb">
+  <link rel="stylesheet" href="./leaflet.css?v=337bfca5ca">
+  <script src="./leaflet.js?v=db49d009c8"></script>
+  <script src="./lucide.min.js?v=1b22c6c04a"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -269,8 +269,8 @@
     .pin-cluster { font-size:11px; box-shadow:0 1px 5px #14282066; }
     .custom-pin-wrap:hover { z-index:1500 !important; }
   </style>
-  <link rel="stylesheet" href="./theme.css">
-  <link rel="stylesheet" href="./plan.css">
+  <link rel="stylesheet" href="./theme.css?v=21fca238a9">
+  <link rel="stylesheet" href="./plan.css?v=6a435347f7">
   <script>
     // 尽早确定主题，避免夜间打开时先闪一下白屏。
     (() => {
@@ -279,7 +279,7 @@
       document.documentElement.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     })();
   </script>
-  <script defer src="./theme.js"></script>
+  <script defer src="./theme.js?v=7e6b78bee7"></script>
 </head>
 <body>
   <main id="invite-gate" class="fixed inset-0 z-[9998] grid place-items-center bg-paper p-6">
@@ -600,14 +600,14 @@
 
   </div>
 
-  <script src="./touch-guard.js"></script>
-  <script src="./sheet.js"></script>
-  <script src="./place-icons.js"></script>
-  <script src="./icon-picker.js"></script>
-  <script src="./map-focus.js"></script>
-  <script src="./plan-model.js"></script>
-  <script src="./plan-drag.js"></script>
-  <script src="./plan.js"></script>
+  <script src="./touch-guard.js?v=2bd2dea51f"></script>
+  <script src="./sheet.js?v=928f503362"></script>
+  <script src="./place-icons.js?v=d05fd0004a"></script>
+  <script src="./icon-picker.js?v=1866ffdca1"></script>
+  <script src="./map-focus.js?v=d799521f26"></script>
+  <script src="./plan-model.js?v=f6f46e9c15"></script>
+  <script src="./plan-drag.js?v=2cf4192fc9"></script>
+  <script src="./plan.js?v=6841a385a8"></script>
   <script>
     const { iconOf, iconKey } = PlaceIcons;
     const TRANSIT_ICON = `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg>`;
