@@ -337,7 +337,7 @@
           <h1 class="text-lg font-bold tracking-tight text-[#1E242B] truncate">旅行地图</h1>
           <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F7F5F0] border border-[#E6E0D4] text-[#1E242B]">北京</span>
         </div>
-        <p class="text-[11px] text-[#5C6672] truncate">与朋友共享地点和打卡 · 公交路线仅自己可见</p>
+        <p class="text-[11px] text-[#5C6672] truncate">北京 · 共享行程</p>
       </div>
     </div>
 
@@ -499,8 +499,8 @@
     <div class="bg-white w-full max-w-md rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col max-h-[86vh]">
       <div class="flex items-center justify-between px-4 py-3 border-b border-[#E6E0D4] bg-[#F7F5F0] shrink-0">
         <div>
-          <h2 class="text-sm font-bold text-[#1E242B]">高德搜索添加地点</h2>
-          <p class="text-[11px] text-[#5C6672]">景点、美食、酒店、商场、车站均可一键识别分类并添加</p>
+          <h2 class="text-sm font-bold text-[#1E242B]">添加地点</h2>
+          <p class="text-[11px] text-[#5C6672]">搜索景点、餐厅、酒店或车站，加入共享地图</p>
         </div>
         <button id="close-add-modal-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -520,7 +520,7 @@
           </button>
         </div>
 
-        <div id="place-search-status" class="text-[11px] text-[#5C6672]">按高德官方分类自动匹配图标，并拉取营业/开放时间与周边地铁公交。</div>
+        <div id="place-search-status" class="text-[11px] text-[#5C6672]">搜索结果会自动补充营业时间和附近交通信息。</div>
         <div id="place-search-results" class="space-y-2"></div>
       </div>
 
@@ -1480,7 +1480,6 @@
                   ${item.mondayClosed ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">周一闭馆</span>` : ""}
                   ${item === hotel ? '<span class="text-[11px] text-[#2A6F5E] font-semibold">当前酒店</span>' : ""}
                   ${caption ? `<span class="text-[11px] text-[#5C6672]" title="直线距离">${caption}</span>` : ""}
-                  ${item.isCustom ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F7F5F0] text-[#5C6672] border border-[#E6E0D4]">高德添加</span>` : ""}
                 </div>
 
                 <div class="mt-2 space-y-1 text-[11px] text-[#475569]">
@@ -1715,7 +1714,7 @@
       else pieces.push(`类型：${shortType}`);
 
       if (biz.rating && typeof biz.rating === "string" && biz.rating !== "[]") {
-        pieces.push(`高德评分 ${biz.rating}`);
+        pieces.push(`评分 ${biz.rating}`);
       }
       if (biz.cost && typeof biz.cost === "string" && biz.cost !== "[]" && Number(biz.cost) > 0) {
         const costLabel = category === "餐饮美食" ? "人均" : category === "住宿酒店" ? "参考房价" : "参考消费";
@@ -1798,7 +1797,7 @@
       const biz = poi.business || {};
       const openTime = (typeof biz.opentime_week === "string" && biz.opentime_week.trim())
         || (typeof biz.opentime_today === "string" && biz.opentime_today.trim())
-        || "高德暂未收录营业时间";
+        || "暂未收录营业时间";
       const mondayClosed = /周一闭馆|周一休息|星期一闭馆/.test(openTime);
       const fullAddr = `${poi.pname || ""}${poi.cityname === poi.pname ? "" : poi.cityname || ""}${poi.adname || ""}${typeof poi.address === "string" ? poi.address : ""}` || "北京市";
       const { category, icon } = classifyAmapPoi(poi.type, poi.name);
@@ -1864,16 +1863,16 @@
         }
 
         if (!data || data.status !== "1") {
-          placeSearchStatus.textContent = `高德搜索返回错误：${(data && data.info) || "请稍后重试"}`;
+          placeSearchStatus.textContent = `搜索失败：${(data && data.info) || "请稍后重试"}`;
           return;
         }
         const pois = data.pois || [];
         if (pois.length === 0) {
-          placeSearchStatus.textContent = "高德未找到匹配地点，请换个关键词试试。";
+          placeSearchStatus.textContent = "没有找到匹配地点，请换个关键词试试。";
           return;
         }
 
-        placeSearchStatus.textContent = `高德找到 ${pois.length} 个地点，点击「添加」自动归类并拉取详情：`;
+        placeSearchStatus.textContent = `找到 ${pois.length} 个地点，点击「添加」加入共享地图：`;
         placeSearchResults.innerHTML = pois.map((poi, idx) => {
           const biz = poi.business || {};
           const { category } = classifyAmapPoi(poi.type, poi.name);
@@ -1913,7 +1912,7 @@
           });
         });
       } catch (e) {
-        placeSearchStatus.textContent = "高德接口请求失败，请检查网络连接后重试。";
+        placeSearchStatus.textContent = "搜索暂时失败，请稍后重试。";
       }
     }
 
@@ -2140,7 +2139,7 @@
         });
         if (requestId !== routeRequest) return;
         if (data.status !== "1") {
-          routeStatus.textContent = `高德路线规划返回错误：${data.info || "请稍后重试"}`;
+          routeStatus.textContent = `路线规划失败：${data.info || "请稍后重试"}`;
           return;
         }
         const transits = (data.route && data.route.transits) || [];
