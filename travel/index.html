@@ -11,21 +11,14 @@
   <script src="./leaflet.js"></script>
   <script src="./lucide.min.js"></script>
   <style>
-    :root {
-      --bg-paper: #F7F5F0;
-      --surface: #FFFFFF;
-      --ink: #1E242B;
-      --ink-muted: #5C6672;
-      --border: #E6E0D4;
-      --cinnabar: #B83B2E;
-      --jade: #2A6F5E;
-    }
-
     * {
       box-sizing: border-box;
     }
 
-    html, body { touch-action: pan-x pan-y; }
+    /* 只允许滚动，不允许网页缩放；到顶后不触发下拉刷新。 */
+    :where(*) { touch-action: pan-x pan-y; }
+    html, body { overflow: hidden; overscroll-behavior: none; }
+    .sidebar-scroll, .plan-form, .cluster-list { overscroll-behavior: contain; }
     @media (max-width: 1023px) {
       body input, body select { font-size: 16px !important; }
     }
@@ -51,12 +44,8 @@
       width: 100%;
       height: 100%;
       min-height: 460px;
-      background: #E8E3D9;
+      background: var(--map-bg);
       z-index: 1;
-    }
-
-    #sidebar-panel {
-      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     /* Custom Leaflet marker pins */
@@ -71,7 +60,7 @@
       width: 100%;
       height: 100%;
       border-radius: 50%;
-      background: #214e49;
+      background: var(--strong);
       color: white;
       font: 700 13px/1 system-ui, sans-serif;
       border: 2px solid white;
@@ -115,30 +104,29 @@
     }
 
     .pin-marker svg {
-      width: 60%;
-      height: 60%;
-      stroke-width: 2.1;
+      width: 68%;
+      height: 68%;
     }
 
     .pin-marker.is-active {
-      outline: 3px solid #1E242B;
+      outline: 3px solid var(--ink);
       box-shadow: 0 8px 20px rgba(24, 24, 27, 0.36);
       z-index: 1000;
     }
 
     .pin-marker.is-visited {
-      outline: 2.5px solid #2A6F5E;
+      outline: 2.5px solid var(--done);
       outline-offset: 2px;
     }
 
     .pin-visited-dot {
       position: absolute;
-      top: -4px;
-      right: -4px;
-      width: 16px;
-      height: 16px;
+      top: -8px;
+      right: -9px;
+      width: 15px;
+      height: 15px;
       border-radius: 9999px;
-      background: #2A6F5E;
+      background: var(--done);
       color: #ffffff;
       border: 2px solid #ffffff;
       display: flex;
@@ -159,24 +147,24 @@
       left: 50%;
       transform: translateX(-50%);
       white-space: nowrap;
-      background: rgba(255, 255, 255, 0.95);
-      color: #1E242B;
+      background: var(--surface);
+      color: var(--ink);
       font-size: 11px;
       font-weight: 600;
       padding: 2px 8px;
       border-radius: 9999px;
-      border: 1px solid rgba(30, 36, 43, 0.12);
+      border: 1px solid var(--border);
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
       pointer-events: none;
     }
 
     .custom-pin-wrap.is-active .pin-label {
-      background: #1E242B;
+      background: var(--strong);
       color: #ffffff;
-      border-color: #1E242B;
+      border-color: var(--strong);
     }
 
-    .custom-pin-wrap.is-active .pin-cluster { background: #1E242B; }
+    .custom-pin-wrap.is-active .pin-cluster { background: var(--strong); }
     .custom-pin-wrap.is-active .pin-label { font-size: 12px; }
     #map.zooming .pin-label, .leaflet-zoom-anim .pin-label { visibility: hidden; }
     @media (max-width: 375px) {
@@ -190,7 +178,7 @@
       padding: 0;
       overflow: hidden;
       box-shadow: 0 12px 30px rgba(24, 24, 27, 0.2);
-      border: 1px solid #E6E0D4;
+      border: 1px solid var(--border);
     }
 
     .leaflet-popup-content {
@@ -205,13 +193,6 @@
       right: 10px !important;
       font-size: 18px !important;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-    }
-
-    .leaflet-container a.amap-app-btn,
-    .leaflet-container a.amap-app-btn:hover,
-    .leaflet-container a.amap-app-btn:visited {
-      color: #ffffff !important;
-      text-decoration: none !important;
     }
 
     /* Official Beijing Subway rounded-rectangle badges */
@@ -250,11 +231,11 @@
       background: transparent;
     }
     .sidebar-scroll::-webkit-scrollbar-thumb {
-      background: #D6CFC1;
+      background: var(--border);
       border-radius: 999px;
     }
     .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-      background: #B8B0A0;
+      background: var(--border-strong);
     }
 
     @media (max-width: 1023px) {
@@ -272,158 +253,102 @@
         height: 100%;
         min-height: 100vh;
       }
-      #sidebar-panel {
-        position: fixed;
-        top: 0;
-        left: 0;
-        bottom: 0;
-        width: min(90vw, 380px);
-        max-width: 380px;
-        height: 100vh;
-        height: 100dvh;
-        z-index: 600;
-        transform: translateX(-105%);
-        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
-      }
-      #sidebar-panel.is-open {
-        transform: translateX(0);
-      }
+      #sidebar-panel { position: fixed; z-index: 600; }
     }
     [hidden] { display:none !important; }
     #trip { height:100dvh; }
     #toast { position:fixed; z-index:9999; max-width:90vw; }
     @media(max-width:1023px) { #map, #map-wrapper {min-height:100dvh;} }
-    .trip-choice {
-      min-width: 0;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 6px 8px;
-      background: var(--bg-paper);
-      color: var(--ink);
-    }
     .hotel-row { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--ink-muted); }
     .hotel-row select { flex:1; width:0; }
-    .hotel-row button { color:white; background:#2A6F5E; border-radius:9px; padding:8px 10px; }
     .hotel-row button:disabled { opacity:.55; }
-    #place-sort { max-width:110px; font-size:12px !important; }
     #summary-count-text { white-space:nowrap; }
     .list-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
     .list-actions button { padding-inline:8px; }
     #hotel-select, #plan-hotel { font-size:14px !important; }
-    @media (min-width:1024px) {
-      #plan-modal {
-        position: static;
-        inset: auto;
-        z-index: 20;
-        display: flex;
-        flex-direction: column;
-        flex: 0 0 440px;
-        width: 440px;
-        min-height: 0;
-        background: #FAFAF8;
-        border-left: 1px solid var(--border);
-      }
-      #plan-modal > div {
-        position: static;
-        inset: auto;
-        width: 100%;
-        max-width: none;
-        height: 100%;
-        flex: 1 1 auto;
-        border-left: 0;
-        box-shadow: none;
-      }
-    }
-    @media (min-width:1280px) {
-      #plan-modal { flex-basis: 520px; width: 520px; }
-    }
-    @media (min-width:1536px) {
-      #plan-modal { flex-basis: 600px; width: 600px; }
-    }
     .pin-cluster { font-size:11px; box-shadow:0 1px 5px #14282066; }
     .custom-pin-wrap:hover { z-index:1500 !important; }
   </style>
   <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./plan.css">
+  <script>
+    // 尽早确定主题，避免夜间打开时先闪一下白屏。
+    (() => {
+      let saved = null;
+      try { saved = localStorage.getItem("travel.theme"); } catch {}
+      document.documentElement.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    })();
+  </script>
   <script defer src="./theme.js"></script>
 </head>
 <body>
-  <main id="invite-gate" class="fixed inset-0 z-[9998] grid place-items-center bg-[#F7F5F0] p-6">
-    <div class="w-full max-w-sm rounded-2xl border border-[#E6E0D4] bg-white p-7 shadow-sm">
-      <i data-lucide="compass" class="w-9 h-9 text-[#B83B2E] mb-5"></i>
+  <main id="invite-gate" class="fixed inset-0 z-[9998] grid place-items-center bg-paper p-6">
+    <div class="w-full max-w-sm rounded-2xl border line bg-surface p-7 shadow-sm">
+      <i data-lucide="compass" class="w-9 h-9 text-danger mb-5"></i>
       <h1 class="text-xl font-bold mb-3">北京旅行地图</h1>
-      <p id="invite-hint" class="text-sm leading-relaxed text-[#5C6672]">这张地图仅对受邀的朋友开放。请使用包含邀请码的完整链接打开。</p>
+      <p id="invite-hint" class="text-sm leading-relaxed text-muted">这张地图仅对受邀的朋友开放。请使用包含邀请码的完整链接打开。</p>
     </div>
   </main>
   <div id="trip" hidden class="flex flex-col">
 
   <!-- Desktop Top Navigation Header (hidden on mobile for full-screen map) -->
-  <header class="hidden lg:flex h-16 bg-white/95 backdrop-blur border-b border-[#E6E0D4] px-6 items-center justify-between gap-3 shrink-0 z-30">
+  <header class="hidden lg:flex h-16 bg-surface backdrop-blur border-b line px-6 items-center justify-between gap-3 shrink-0 z-30">
     <div class="flex items-center gap-3 min-w-0">
-      <div class="w-9 h-9 rounded-xl bg-[#1E242B] text-white flex items-center justify-center shadow-sm shrink-0">
+      <div class="w-9 h-9 rounded-xl bg-strong text-white flex items-center justify-center shadow-sm shrink-0">
         <i data-lucide="compass" class="w-5 h-5"></i>
       </div>
       <div class="min-w-0">
         <div class="flex items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-[#1E242B] truncate">旅行地图</h1>
-          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F7F5F0] border border-[#E6E0D4] text-[#1E242B]">北京</span>
+          <h1 class="text-lg font-bold tracking-tight text-ink truncate">旅行地图</h1>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-paper border line text-ink">北京</span>
         </div>
-        <p class="text-[11px] text-[#5C6672] truncate">北京 · 共享行程</p>
+        <p class="text-[11px] text-muted truncate">北京 · 共享行程</p>
       </div>
     </div>
 
     <div class="flex items-center gap-2.5 shrink-0">
-      <div class="flex items-center gap-2 bg-[#F7F5F0] border border-[#E6E0D4] rounded-full px-3 py-1.5">
-        <span class="w-2 h-2 rounded-full bg-[#2A6F5E]"></span>
-        <span class="text-xs font-medium text-[#1E242B]">打卡进度</span>
-        <span id="header-progress-text" class="text-xs font-bold text-[#2A6F5E]">0 / 10</span>
-        <div class="w-14 h-1.5 bg-[#E6E0D4] rounded-full overflow-hidden">
-          <div id="header-progress-bar" class="h-full bg-[#2A6F5E] transition-all duration-300" style="width: 0%;"></div>
+      <div class="flex items-center gap-2 bg-paper border line rounded-full px-3 py-1.5">
+        <span class="w-2 h-2 rounded-full bg-done"></span>
+        <span class="text-xs font-medium text-ink">打卡进度</span>
+        <span id="header-progress-text" class="text-xs font-bold text-done">0 / 10</span>
+        <div class="w-14 h-1.5 bg-line rounded-full overflow-hidden">
+          <div id="header-progress-bar" class="h-full bg-done transition-all duration-300" style="width: 0%;"></div>
         </div>
       </div>
 
-      <button id="mobile-toggle-btn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E242B] text-white text-xs font-medium shadow-sm">
-        <i data-lucide="list" class="w-3.5 h-3.5"></i>
-        <span id="mobile-toggle-label">地点列表</span>
-      </button>
     </div>
   </header>
 
   <!-- Main Workspace -->
   <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden relative">
 
-    <!-- Mobile Drawer Backdrop -->
-    <div id="drawer-backdrop" class="hidden lg:hidden fixed inset-0 bg-black/30 backdrop-blur-[1px] z-[550] transition-opacity"></div>
-
     <!-- Left Sidebar Panel -->
-    <aside id="sidebar-panel" class="w-full lg:w-[410px] xl:w-[440px] bg-[#F7F5F0] border-r border-[#E6E0D4] flex flex-col min-h-0 z-20 lg:flex">
+    <aside id="sidebar-panel" class="w-full lg:w-[410px] xl:w-[440px] bg-paper border-r line flex flex-col min-h-0 z-20 lg:flex">
 
-      <!-- Mobile-only Drawer Header -->
-      <div class="lg:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-[#E6E0D4] shrink-0">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-8 h-8 rounded-xl bg-[#1E242B] text-white flex items-center justify-center shrink-0">
-            <i data-lucide="compass" class="w-4 h-4"></i>
-          </div>
-          <div class="min-w-0">
-            <div class="text-sm font-bold text-[#1E242B] truncate">旅行地图 · 北京</div>
-            <div id="mobile-drawer-progress" class="text-[11px] text-[#2A6F5E] font-medium">已打卡 0 / 10</div>
-          </div>
-        </div>
-        <button id="drawer-close-btn" type="button" class="w-8 h-8 rounded-lg bg-[#F7F5F0] hover:bg-[#ECE7DC] border border-[#E6E0D4] text-[#1E242B] flex items-center justify-center transition" aria-label="收起列表">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+      <div class="panel-top">
+        <div class="panel-status"><span id="sync-state" role="status">连接中</span><span id="panel-progress"></span></div>
+        <button id="copy-invite" type="button" class="ui-btn">复制邀请链接</button>
       </div>
+      <nav class="module-tabs" aria-label="模块">
+        <button type="button" data-module="places">地点</button>
+        <div class="tab-plan">
+          <button type="button" data-module="plan">计划</button>
+          <button type="button" class="tab-date"><b></b><i></i></button>
+        </div>
+      </nav>
 
+      <div id="places-panel" class="module-panel">
       <!-- Search, Action Row & Single-Line Scrollable Category Strip -->
-      <div class="p-3.5 bg-white border-b border-[#E6E0D4] space-y-2.5 shrink-0">
+      <div class="p-3.5 bg-surface border-b line space-y-2.5 shrink-0">
         <div class="relative">
-          <i data-lucide="search" class="w-4 h-4 text-[#8C959F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
           <input
             id="search-input"
             type="text"
             placeholder="筛选已添加的地点、地址或地铁..."
-            class="w-full pl-9 pr-8 py-2 text-xs bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#B83B2E]/25 focus:border-[#B83B2E] transition"
+            class="w-full pl-9 pr-8 py-2 text-xs bg-paper border line rounded-xl focus:outline-none focus:ring-2 ui-focus transition"
           />
-          <button id="clear-search-btn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8C959F] hover:text-[#1E242B]" title="清空搜索">
+          <button id="clear-search-btn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover-ink" title="清空搜索">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
@@ -435,7 +360,7 @@
 
         <div class="list-actions text-xs">
           <div class="flex items-center gap-1.5">
-            <span id="summary-count-text" class="text-[#1E242B] font-medium"></span>
+            <span id="summary-count-text" class="text-ink font-medium"></span>
             <select id="place-sort" class="trip-choice" aria-label="地点排序">
               <option value="smart">智能排序</option>
               <option value="near">距离最近</option>
@@ -445,32 +370,34 @@
             </select>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="open-route-modal-btn" type="button" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#1677FF] hover:bg-[#0958D9] text-white transition shadow-sm">
-              <span>公交规划</span>
-            </button>
-            <button id="open-plan-modal-btn" type="button" onclick="window.openPlanModal && window.openPlanModal()" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#2A6F5E] hover:bg-[#235E50] text-white transition shadow-sm">
-              <span>每日计划</span>
-            </button>
-            <button id="open-add-modal-btn" type="button" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#B83B2E] hover:bg-[#9E3126] text-white transition shadow-sm">
-              <span>＋ 添加</span>
-            </button>
+            <button id="open-route-modal-btn" type="button" class="ui-btn">公交路线</button>
+            <button id="open-add-modal-btn" type="button" class="ui-btn is-primary">＋ 添加</button>
           </div>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 justify-between px-3.5 py-2 text-xs bg-[#EFF7F2] text-[#235E50] border-b border-[#DCEBE3]">
-        <div>共享地图 · <span id="sync-state" role="status">连接中</span></div>
-        <button id="copy-invite" class="font-semibold inline-flex items-center gap-1 rounded-lg bg-[#2A6F5E] text-white px-3 py-2"><i data-lucide="link" class="w-3.5 h-3.5"></i>复制邀请链接</button>
-      </div>
       <!-- Locations List -->
       <div id="cards-list" class="flex-1 overflow-y-auto sidebar-scroll p-3.5 space-y-2.5">
         <!-- Populated by JS -->
       </div>
 
-      <div class="px-3.5 py-2.5 bg-white border-t border-[#E6E0D4] text-xs text-[#5C6672]">
-        <label class="hotel-row">当前酒店
-          <select class="trip-choice" id="hotel-select" aria-label="选择当前酒店，仅本机"></select>
+      <div class="px-3.5 py-2.5 bg-surface border-t line text-xs text-muted">
+        <label class="hotel-row">共用酒店
+          <select class="trip-choice" id="hotel-select" aria-label="选择当前酒店，所有人共用"></select>
         </label>
+      </div>
+      </div>
+
+      <div id="plan-panel" class="module-panel" hidden>
+        <div class="plan-days" aria-label="行程日期"></div>
+        <div class="plan-heading">
+          <div><h2 class="plan-date-title"></h2><p class="plan-date-count"></p></div>
+          <div class="plan-heading-tools">
+            <button type="button" class="plan-remove-day ui-btn is-quiet" data-remove-day>删除这天</button>
+            <input type="date" class="plan-jump" aria-label="跳到其他日期" />
+          </div>
+        </div>
+        <div class="plan-sections sidebar-scroll"></div>
       </div>
     </aside>
 
@@ -478,113 +405,85 @@
     <main id="map-wrapper" class="flex-1 relative min-w-0">
       <div id="map"></div>
 
-      <!-- Mobile Floating Top-Left Compact Bar -->
-      <div class="lg:hidden absolute top-3 left-3 z-[450] flex items-center gap-2">
-        <button id="mobile-drawer-open-btn" type="button" class="inline-flex items-center gap-2 bg-white/95 backdrop-blur border border-[#E6E0D4] rounded-full pl-2 pr-3 py-1.5 shadow-md active:scale-95 transition">
-          <span class="w-7 h-7 rounded-full bg-[#1E242B] text-white flex items-center justify-center shrink-0">
-            <i data-lucide="menu" class="w-3.5 h-3.5"></i>
-          </span>
-          <span class="text-xs font-bold text-[#1E242B]">地点</span>
-          <span id="mobile-pill-count" class="text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-[#F7F5F0] text-[#2A6F5E] border border-[#E6E0D4]">0/10</span>
-        </button>
-      </div>
+      <button id="sidebar-toggle" type="button" class="map-btn"></button>
 
       <!-- Floating Top-Right Map Controls -->
       <div class="absolute top-3 right-3 z-[400] flex flex-col gap-2 items-end">
-        <div class="bg-white/95 backdrop-blur border border-[#E6E0D4] rounded-xl p-1 shadow-md flex items-center gap-1">
-          <button type="button" data-layer="gaode-street" class="layer-btn px-2.5 py-1 rounded-lg text-xs font-medium transition bg-[#1E242B] text-white">高德街道</button>
-          <button type="button" data-layer="gaode-sat" class="layer-btn px-2.5 py-1 rounded-lg text-xs font-medium transition text-[#5C6672] hover:bg-[#F7F5F0]">高德卫星</button>
+        <div class="map-switches">
+        <div class="map-switch" role="group" aria-label="地图显示范围">
+          <button type="button" data-view="all">全部地点</button>
+          <button type="button" data-view="day">今日计划</button>
+        </div>
+        <div class="bg-surface backdrop-blur border line rounded-xl p-1 shadow-md flex items-center gap-1">
+          <button type="button" data-layer="gaode-street" class="layer-btn px-2.5 py-1 rounded-lg text-xs font-medium transition bg-strong text-white"><span class="hidden sm:inline">高德</span>街道</button>
+          <button type="button" data-layer="gaode-sat" class="layer-btn px-2.5 py-1 rounded-lg text-xs font-medium transition text-muted hover-soft"><span class="hidden sm:inline">高德</span>卫星</button>
+        </div>
         </div>
 
         <div class="flex flex-col gap-1.5">
           <button id="theme-toggle" type="button" aria-label="夜间模式"></button>
-          <button id="btn-fit-all" type="button" class="inline-flex items-center gap-1.5 bg-white/95 backdrop-blur hover:bg-white border border-[#E6E0D4] rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-medium text-[#1E242B] shadow-md transition" title="查看全部地点">
-            <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-[#B83B2E]"></i>
-            <span class="hidden sm:inline">全部地点</span>
-          </button>
-          <button id="btn-focus-core" type="button" class="inline-flex items-center gap-1.5 bg-white/95 backdrop-blur hover:bg-white border border-[#E6E0D4] rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-medium text-[#1E242B] shadow-md transition" title="聚焦核心城区">
-            <i data-lucide="target" class="w-3.5 h-3.5 text-[#2F5D8A]"></i>
-            <span class="hidden sm:inline">聚焦城区</span>
+          <button id="btn-focus-core" type="button" class="inline-flex items-center gap-1.5 bg-surface backdrop-blur hover-soft border line rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-medium text-ink shadow-md transition" title="聚焦大多数地点" aria-label="聚焦大多数地点">
+            <i data-lucide="target" class="w-3.5 h-3.5 text-muted"></i>
+            <span class="hidden sm:inline">聚焦地点</span>
           </button>
         </div>
       </div>
 
       <!-- Dynamic Bottom-Left Legend (shows categories currently on map) -->
-      <div id="map-legend" class="hidden sm:block absolute bottom-5 left-3 z-[400] bg-white/95 backdrop-blur border border-[#E6E0D4] rounded-xl px-3 py-2.5 shadow-md max-w-[270px]">
-        <div class="text-[11px] font-bold text-[#1E242B] mb-1.5">分类图例（高德标准）</div>
-        <div id="map-legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-[#5C6672]"></div>
+      <div id="map-legend" class="hidden sm:block absolute bottom-5 left-3 z-[400] bg-surface backdrop-blur border line rounded-xl px-3 py-2.5 shadow-md max-w-[270px]">
+        <div class="text-[11px] font-bold text-ink mb-1.5">分类图例（高德标准）</div>
+        <div id="map-legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-muted"></div>
       </div>
 
       <!-- Active Route Floating Pill -->
-      <div id="active-route-pill" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 z-[450] bg-white/95 backdrop-blur border border-[#1677FF]/40 rounded-full pl-3.5 pr-1.5 py-1.5 shadow-lg flex items-center gap-2 text-xs max-w-[90vw]">
-        <span id="active-route-pill-text" class="font-semibold text-[#1E242B] truncate">已显示公交路线</span>
-        <button id="open-route-from-pill-btn" type="button" class="px-2 py-0.5 rounded-full bg-[#1677FF]/10 text-[#1677FF] font-semibold hover:bg-[#1677FF]/20 transition shrink-0">详情</button>
-        <button id="clear-route-pill-btn" type="button" class="w-6 h-6 rounded-full bg-[#F7F5F0] hover:bg-[#ECE7DC] text-[#5C6672] flex items-center justify-center shrink-0" aria-label="清除路线">×</button>
+      <div id="active-route-pill" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 z-[450] bg-surface backdrop-blur border line-route rounded-full pl-3.5 pr-1.5 py-1.5 shadow-lg flex items-center gap-2 text-xs max-w-[90vw]">
+        <span id="active-route-pill-text" class="font-semibold text-ink truncate">已显示公交路线</span>
+        <button id="open-route-from-pill-btn" type="button" class="px-2 py-0.5 rounded-full bg-tint text-route font-semibold hover-route transition shrink-0">详情</button>
+        <button id="clear-route-pill-btn" type="button" class="w-6 h-6 rounded-full bg-paper hover-soft text-muted flex items-center justify-center shrink-0" aria-label="清除路线">×</button>
       </div>
 
 
     </main>
-  <div id="plan-modal" class="hidden fixed inset-0 z-[720] bg-black/40 backdrop-blur-[2px] lg:static lg:inset-auto lg:z-20 lg:bg-[#FAFAF8] lg:backdrop-blur-0 lg:w-[440px] xl:w-[520px] 2xl:w-[600px] lg:shrink-0 lg:flex lg:flex-col lg:border-l lg:border-[#E6E0D4]">
-    <div class="absolute inset-y-0 right-0 bg-white w-full max-w-[620px] border-l border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col lg:static lg:inset-auto lg:w-full lg:max-w-none lg:h-full lg:flex-1 lg:border-0 lg:shadow-none">
-      <div class="flex items-center justify-between px-5 py-4 border-b border-[#E6E0D4] bg-[#F7F5F0] shrink-0">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-lg font-bold tracking-tight text-[#1E242B]">每日计划</h2>
-            <span class="text-[10px] font-semibold px-2 py-1 rounded-full bg-[#E8F4EE] text-[#2A6F5E]">共享行程</span>
-          </div>
-          <p class="text-xs mt-1 text-[#5C6672]">所有邀请链接持有者共用这一份计划，修改会自动同步</p>
-        </div>
-        <button id="close-plan-modal-btn" type="button" class="lg:hidden w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">×</button>
-      </div>
-      <div class="px-5 py-3 border-b border-[#E6E0D4] bg-white shrink-0">
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <div id="plan-day-label" class="text-sm font-bold text-[#1E242B]">今天</div>
-            <div class="text-[11px] text-[#8C959F]">按开始时间自动排序</div>
-          </div>
-          <div class="flex items-center gap-2 text-[11px]">
-            <span class="px-2 py-1 rounded-full bg-[#F7F5F0] text-[#5C6672]">共 <b id="plan-day-count" class="text-[#1E242B]">0</b> 项</span>
-            <span class="px-2 py-1 rounded-full bg-[#E8F4EE] text-[#2A6F5E]">已预约 <b id="plan-reserved-count">0</b></span>
-          </div>
-        </div>
-      </div>
-      <div class="flex-1 min-h-0 overflow-y-auto sidebar-scroll p-5 space-y-4 text-xs">
-        <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E6E0D4] bg-[#FAFAF8] p-2.5">
-          <button id="plan-prev-day-btn" type="button" class="px-3 py-1.5 rounded-lg border border-[#E6E0D4] bg-white hover:bg-[#F7F5F0]">前一天</button>
-          <input id="plan-date-input" type="date" class="trip-choice flex-1 min-w-[150px]" />
-          <button id="plan-next-day-btn" type="button" class="px-3 py-1.5 rounded-lg border border-[#E6E0D4] bg-white hover:bg-[#F7F5F0]">后一天</button>
-          <button id="plan-today-btn" type="button" class="px-3 py-1.5 rounded-lg bg-[#2A6F5E] text-white hover:bg-[#235E50]">今天</button>
-        </div>
-        <div id="plan-list" class="space-y-2"></div>
-        <form id="plan-form" class="rounded-2xl border border-[#DCEBE3] bg-[#F1F8F4] p-4 space-y-3">
-          <div class="flex items-center justify-between"><strong id="plan-form-title" class="text-sm text-[#1E242B]">添加当天计划</strong><button id="plan-cancel-edit-btn" type="button" class="hidden text-[11px] text-[#5C6672]">取消编辑</button></div>
-          <div class="grid grid-cols-2 gap-2">
-            <label>开始时间<input id="plan-start-input" type="time" class="trip-choice mt-1 w-full" /></label>
-            <label>结束时间<input id="plan-end-input" type="time" class="trip-choice mt-1 w-full" /></label>
-          </div>
-          <label>地点<select id="plan-place-input" class="trip-choice mt-1 w-full"></select></label>
-          <label>活动名称<input id="plan-title-input" maxlength="140" class="trip-choice mt-1 w-full" placeholder="例如：故宫参观、午餐、回酒店休息" /></label>
-          <div class="grid grid-cols-2 gap-2">
-            <label>预约状态<select id="plan-status-input" class="trip-choice mt-1 w-full"><option value="none">无需预约</option><option value="pending">待预约</option><option value="reserved">已预约</option></select></label>
-            <label>预约时间<input id="plan-reservation-input" type="time" class="trip-choice mt-1 w-full" /></label>
-          </div>
-          <label>备注<textarea id="plan-note-input" maxlength="300" rows="2" class="trip-choice mt-1 w-full resize-y" placeholder="入场方式、集合地点或其他提醒"></textarea></label>
-          <button type="submit" class="w-full py-2 rounded-xl bg-[#2A6F5E] hover:bg-[#235E50] text-white font-semibold">保存计划</button>
-        </form>
-      </div>
-    </div>
   </div>
-
+  <div id="plan-dialog" class="plan-dialog" role="dialog" aria-modal="true" aria-labelledby="plan-dialog-title" hidden>
+    <form class="plan-form" novalidate>
+      <h2 id="plan-dialog-title">添加计划</h2>
+      <label><span>地点</span><select class="trip-choice" name="placeId"></select></label>
+      <label><span>活动名称（选了地点可不填）</span><input name="title" maxlength="140" placeholder="例如：午餐、回酒店休息" /></label>
+      <label><span>日期</span><input name="date" type="date" /></label>
+      <fieldset>
+        <legend>时段</legend>
+        <div class="plan-periods">
+          <label><input type="radio" name="period" value="morning" /><span>上午</span></label>
+          <label><input type="radio" name="period" value="afternoon" /><span>下午</span></label>
+          <label><input type="radio" name="period" value="evening" /><span>晚上</span></label>
+          <label><input type="radio" name="period" value="unset" /><span>待定</span></label>
+        </div>
+        <p class="plan-period-hint" hidden>已按开始时间自动归类，清空开始时间后可手动选择。</p>
+      </fieldset>
+      <div class="plan-row">
+        <label><span>开始时间（选填）</span><input name="start" type="time" /></label>
+        <label><span>结束时间（选填）</span><input name="end" type="time" /></label>
+      </div>
+      <label><span>预约</span><select class="trip-choice" name="reservationStatus"><option value="none">无需预约</option><option value="pending">待预约</option><option value="reserved">已预约</option></select></label>
+      <div class="plan-row plan-reservation-time">
+        <label><span>预约开始（选填）</span><input name="reservationTime" type="time" /></label>
+        <label><span>预约截止（选填）</span><input name="reservationEnd" type="time" /></label>
+      </div>
+      <label><span>备注</span><textarea name="note" maxlength="300" rows="2" placeholder="入场方式、集合地点或其他提醒"></textarea></label>
+      <p class="plan-error" role="alert"></p>
+      <div class="plan-buttons"><button type="button" data-close>取消</button><button type="submit">保存</button></div>
+    </form>
   </div>
-  <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-200 absolute bottom-5 right-3 z-[500] bg-[#1E242B] text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg"></div>
+  <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-200 absolute bottom-5 right-3 z-[500] bg-strong text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg"></div>
   <div id="add-place-modal" class="hidden fixed inset-0 z-[700] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
-    <div class="bg-white w-full max-w-md rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col max-h-[86vh]">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-[#E6E0D4] bg-[#F7F5F0] shrink-0">
+    <div class="bg-surface w-full max-w-md rounded-2xl border line shadow-2xl overflow-hidden flex flex-col max-h-[86vh]">
+      <div class="flex items-center justify-between px-4 py-3 border-b line bg-paper shrink-0">
         <div>
-          <h2 class="text-sm font-bold text-[#1E242B]">添加地点</h2>
-          <p class="text-[11px] text-[#5C6672]">搜索景点、餐厅、酒店或车站，加入共享地图</p>
+          <h2 class="text-sm font-bold text-ink">添加地点</h2>
+          <p class="text-[11px] text-muted">搜索景点、餐厅、酒店或车站，加入共享地图</p>
         </div>
-        <button id="close-add-modal-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">
+        <button id="close-add-modal-btn" type="button" class="w-8 h-8 rounded-lg hover-soft text-muted hover-ink flex items-center justify-center transition" aria-label="关闭">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -595,20 +494,20 @@
             id="place-search-query"
             type="text"
             placeholder="例如：颐和园、四季民福烤鸭、北京南站、合生汇..."
-            class="flex-1 px-3 py-2 text-xs bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#B83B2E]/25 focus:border-[#B83B2E]"
+            class="flex-1 px-3 py-2 text-xs bg-paper border line rounded-xl focus:outline-none focus:ring-2 ui-focus"
           />
-          <button id="place-search-btn" type="button" class="px-4 py-2 rounded-xl bg-[#B83B2E] hover:bg-[#9E3126] text-white font-semibold transition shrink-0">
+          <button id="place-search-btn" type="button" class="px-4 py-2 rounded-xl bg-accent hover-dim text-white font-semibold transition shrink-0">
             搜索
           </button>
         </div>
 
-        <div id="place-search-status" class="text-[11px] text-[#5C6672]">搜索结果会自动补充营业时间和附近交通信息。</div>
+        <div id="place-search-status" class="text-[11px] text-muted">搜索结果会自动补充营业时间和附近交通信息。</div>
         <div id="place-search-results" class="space-y-2"></div>
       </div>
 
-      <div class="px-4 py-2.5 bg-[#F7F5F0] border-t border-[#E6E0D4] flex items-center justify-between gap-2 shrink-0 text-[11px]">
+      <div class="px-4 py-2.5 bg-paper border-t line flex items-center justify-between gap-2 shrink-0 text-[11px]">
         <span>添加的地点将与朋友共享</span>
-        <button id="cancel-add-modal-btn" type="button" class="px-3.5 py-1.5 rounded-xl border border-[#E6E0D4] bg-white hover:bg-[#ECE7DC] text-xs font-medium text-[#1E242B] transition">
+        <button id="cancel-add-modal-btn" type="button" class="px-3.5 py-1.5 rounded-xl border line bg-surface hover-soft text-xs font-medium text-ink transition">
           关闭
         </button>
       </div>
@@ -617,29 +516,33 @@
   </div>
 
   <div id="edit-place-modal" class="hidden fixed inset-0 z-[720] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
-    <div class="bg-white w-full max-w-md rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-[#E6E0D4] bg-[#F7F5F0]">
+    <div class="bg-surface w-full max-w-md rounded-2xl border line shadow-2xl overflow-hidden flex flex-col max-h-[86vh]">
+      <div class="flex items-center justify-between px-4 py-3 border-b line bg-paper">
         <div>
-          <h2 class="text-sm font-bold text-[#1E242B]">编辑地点</h2>
-          <p class="text-[11px] text-[#5C6672]">修改名称，或给这个地点留一段备注</p>
+          <h2 class="text-sm font-bold text-ink">编辑地点</h2>
+          <p class="text-[11px] text-muted">修改名称、备注或图标</p>
         </div>
-        <button id="close-edit-place-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">
+        <button id="close-edit-place-btn" type="button" class="w-8 h-8 rounded-lg hover-soft text-muted hover-ink flex items-center justify-center transition" aria-label="关闭">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
       <form id="edit-place-form" class="p-4 space-y-3">
-        <label class="block text-[11px] font-semibold text-[#1E242B]">
+        <label class="block text-[11px] font-semibold text-ink">
           地点名称
-          <input id="edit-place-name" maxlength="140" required class="mt-1 w-full px-3 py-2.5 text-sm bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2867A8]/20 focus:border-[#2867A8]" />
+          <input id="edit-place-name" maxlength="140" required class="mt-1 w-full px-3 py-2.5 text-sm bg-paper border line rounded-xl focus:outline-none focus:ring-2 ui-focus" />
         </label>
-        <label class="block text-[11px] font-semibold text-[#1E242B]">
+        <label class="block text-[11px] font-semibold text-ink">
           备注
-          <textarea id="edit-place-note" maxlength="300" rows="4" placeholder="例如：已预约 12 月 30 日 09:30，南门入场" class="mt-1 w-full resize-y px-3 py-2.5 text-sm leading-relaxed bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2867A8]/20 focus:border-[#2867A8]"></textarea>
-          <span class="mt-1 block text-[10px] font-normal text-[#8C959F]">备注留空即可清除，最多 300 字</span>
+          <textarea id="edit-place-note" maxlength="300" rows="4" placeholder="例如：已预约 12 月 30 日 09:30，南门入场" class="mt-1 w-full resize-y px-3 py-2.5 text-sm leading-relaxed bg-paper border line rounded-xl focus:outline-none focus:ring-2 ui-focus"></textarea>
+          <span class="mt-1 block text-[10px] font-normal text-muted">备注留空即可清除，最多 300 字</span>
         </label>
-        <div class="flex items-center justify-end gap-2 pt-1">
-          <button id="cancel-edit-place-btn" type="button" class="px-4 py-2 rounded-xl border border-[#E6E0D4] bg-white hover:bg-[#F7F5F0] text-xs font-semibold text-[#1E242B] transition">取消</button>
-          <button id="save-edit-place-btn" type="submit" class="px-4 py-2 rounded-xl bg-[#2867A8] hover:bg-[#1F568D] text-white text-xs font-semibold transition">保存修改</button>
+        <details class="icon-picker" id="edit-place-icon">
+          <summary>图标 <span class="icon-current"></span></summary>
+          <div class="icon-grid"></div>
+        </details>
+        <div class="edit-buttons flex items-center justify-end gap-2">
+          <button id="cancel-edit-place-btn" type="button" class="px-4 py-2 rounded-xl border line bg-surface hover-soft text-xs font-semibold text-ink transition">取消</button>
+          <button id="save-edit-place-btn" type="submit" class="px-4 py-2 rounded-xl bg-accent hover-dim text-white text-xs font-semibold transition">保存修改</button>
         </div>
       </form>
     </div>
@@ -648,13 +551,13 @@
 
   <!-- In-App Amap Public Transit Route Planner Modal -->
   <div id="route-modal" class="hidden fixed inset-0 z-[720] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
-    <div class="bg-white w-full max-w-md rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-[#E6E0D4] bg-[#F7F5F0] shrink-0">
+    <div class="bg-surface w-full max-w-md rounded-2xl border line shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="flex items-center justify-between px-4 py-3 border-b line bg-paper shrink-0">
         <div>
-          <h2 class="text-sm font-bold text-[#1E242B]">公交 / 地铁路线规划</h2>
-          <p class="text-[11px] text-[#5C6672]">选择起终点，可在此查询或打开高德地图 App</p>
+          <h2 class="text-sm font-bold text-ink">公交 / 地铁路线规划</h2>
+          <p class="text-[11px] text-muted">选择起终点，可在此查询或打开高德地图 App</p>
         </div>
-        <button id="close-route-modal-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">
+        <button id="close-route-modal-btn" type="button" class="w-8 h-8 rounded-lg hover-soft text-muted hover-ink flex items-center justify-center transition" aria-label="关闭">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -662,69 +565,57 @@
       <div class="p-4 overflow-y-auto sidebar-scroll space-y-3 text-xs">
         <div class="grid grid-cols-1 gap-2">
           <div class="hotel-row">
-            <label for="plan-hotel">当前酒店</label>
+            <label for="plan-hotel">共用酒店</label>
             <select id="plan-hotel" class="trip-choice"></select>
             <button id="hotel-back" type="button" title="从当前位置查询回酒店的公交路线">回酒店</button>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-[#1E242B] mb-1">起点</label>
+            <label class="block text-[11px] font-semibold text-ink mb-1">起点</label>
             <div class="flex items-center gap-1.5">
-              <select id="route-origin-select" class="min-w-0 flex-1 px-3 py-2 bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl text-xs focus:outline-none focus:border-[#1677FF]"></select>
-              <button id="route-use-gps-btn" type="button" class="px-2.5 py-2 rounded-xl bg-[#F7F5F0] hover:bg-[#ECE7DC] border border-[#E6E0D4] text-[11px] font-medium text-[#1E242B] shrink-0">定位</button>
+              <select id="route-origin-select" class="min-w-0 flex-1 px-3 py-2 bg-paper border line rounded-xl text-xs focus:outline-none ui-focus"></select>
+              <button id="route-use-gps-btn" type="button" class="px-2.5 py-2 rounded-xl bg-paper hover-soft border line text-[11px] font-medium text-ink shrink-0">定位</button>
             </div>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-[#1E242B] mb-1">终点</label>
-            <select id="route-dest-select" class="w-full px-3 py-2 bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl text-xs focus:outline-none focus:border-[#1677FF]"></select>
+            <label class="block text-[11px] font-semibold text-ink mb-1">终点</label>
+            <select id="route-dest-select" class="w-full px-3 py-2 bg-paper border line rounded-xl text-xs focus:outline-none ui-focus"></select>
           </div>
           <div class="flex items-center gap-2 pt-1">
-            <button id="route-swap-btn" type="button" class="px-3 py-2 rounded-xl border border-[#E6E0D4] bg-white hover:bg-[#F7F5F0] text-[#1E242B] font-medium transition">⇅ 互换</button>
-            <button id="route-plan-btn" type="button" class="flex-1 py-2 rounded-xl bg-[#1677FF] hover:bg-[#0958D9] text-white font-semibold transition shadow-sm">查询公交路线</button>
-            <a id="route-app-btn" class="flex-1 py-2 rounded-xl bg-[#1E242B] text-white font-semibold" style="text-align:center">高德 App 查询</a>
+            <button id="route-swap-btn" type="button" class="px-3 py-2 rounded-xl border line bg-surface hover-soft text-ink font-medium transition">⇅ 互换</button>
+            <button id="route-plan-btn" type="button" class="flex-1 py-2 rounded-xl bg-route hover-route text-white font-semibold transition shadow-sm">查询公交路线</button>
+            <a id="route-app-btn" class="flex-1 py-2 rounded-xl bg-strong text-white font-semibold" style="text-align:center">高德导航</a>
           </div>
         </div>
 
-        <div id="route-status" class="text-[11px] text-[#5C6672]"></div>
+        <div id="route-status" class="text-[11px] text-muted"></div>
         <div id="route-results" class="space-y-2.5"></div>
       </div>
 
-      <div class="px-4 py-2.5 bg-[#F7F5F0] border-t border-[#E6E0D4] flex items-center justify-between gap-2 shrink-0">
-        <button id="route-clear-btn" type="button" class="text-xs font-medium text-[#B83B2E] hover:bg-[#B83B2E]/10 px-2.5 py-1.5 rounded-lg transition">清除地图路线</button>
-        <button id="route-done-btn" type="button" class="px-4 py-1.5 rounded-xl bg-[#1E242B] hover:bg-[#333C46] text-white text-xs font-semibold transition">查看地图</button>
+      <div class="px-4 py-2.5 bg-paper border-t line flex items-center justify-between gap-2 shrink-0">
+        <button id="route-clear-btn" type="button" class="text-xs font-medium text-danger hover-soft px-2.5 py-1.5 rounded-lg transition">清除地图路线</button>
+        <button id="route-done-btn" type="button" class="px-4 py-1.5 rounded-xl bg-strong hover-dim text-white text-xs font-semibold transition">查看地图</button>
       </div>
     </div>
   </div>
 
   </div>
 
+  <script src="./touch-guard.js"></script>
+  <script src="./sheet.js"></script>
+  <script src="./place-icons.js"></script>
+  <script src="./icon-picker.js"></script>
+  <script src="./map-focus.js"></script>
+  <script src="./plan-model.js"></script>
+  <script src="./plan-drag.js"></script>
+  <script src="./plan.js"></script>
   <script>
-    // Rich SVG icons covering all Amap POI categories & Beijing landmarks
-    const ICONS = {
-      flag: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>`,
-      palace: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/><path d="M3 18h18"/></svg>`,
-      temple: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3"/><path d="M7 9c0-2.8 2.2-4 5-4s5 1.2 5 4"/><path d="M4 10h16"/><path d="M6 10l-1 4h14l-1-4"/><path d="M8 14v6"/><path d="M16 14v6"/><path d="M12 14v6"/><path d="M3 20h18"/></svg>`,
-      waves: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>`,
-      tree: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M17 15a5 5 0 0 0 1-9.9 6 6 0 0 0-11.8 0A5 5 0 0 0 7 15h10Z"/></svg>`,
-      landmark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>`,
-      palette: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
-      museum: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`,
-      school: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
-      bag: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`,
-      utensils: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`,
-      coffee: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>`,
-      bed: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>`,
-      ticket: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>`,
-      factory: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/></svg>`,
-      train: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg>`,
-      pin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`,
-      transit: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg>`
-    };
+    const { iconOf, iconKey } = PlaceIcons;
+    const TRANSIT_ICON = `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg>`;
 
     // Centralized city configuration (currently Beijing; structured for easy multi-city expansion)
     const APP_CONFIG = {
       city: "北京",
-      center: [39.918, 116.397],
-      coreBounds: { minLng: 116.25, maxLng: 116.47, minLat: 39.85, maxLat: 39.96 }
+      center: [39.918, 116.397]
     };
 
     // High-contrast universal travel map POI taxonomy (aligned with Amap standard categories)
@@ -743,7 +634,7 @@
     const ATTRACTIONS = [
       {
         id: "tiananmen",
-        icon: "flag",
+        icon: "gate",
         name: "天安门广场",
         subLabel: "广场 · 风景名胜",
         category: "风景名胜",
@@ -771,7 +662,7 @@
       },
       {
         id: "temple-of-heaven",
-        icon: "temple",
+        icon: "altar",
         name: "天坛",
         subLabel: "世界遗产 · 风景名胜",
         category: "风景名胜",
@@ -785,7 +676,7 @@
       },
       {
         id: "shichahai",
-        icon: "waves",
+        icon: "boat",
         name: "什刹海",
         subLabel: "历史水域胡同 · 风景名胜",
         category: "风景名胜",
@@ -799,7 +690,7 @@
       },
       {
         id: "beihai",
-        icon: "tree",
+        icon: "park",
         name: "北海公园",
         subLabel: "皇家园林 · 风景名胜",
         category: "风景名胜",
@@ -813,7 +704,7 @@
       },
       {
         id: "798",
-        icon: "palette",
+        icon: "gallery",
         name: "798艺术区",
         subLabel: "当代艺术园 · 科教文化",
         category: "科教文化",
@@ -827,7 +718,7 @@
       },
       {
         id: "namoc",
-        icon: "museum",
+        icon: "gallery",
         name: "中国美术馆",
         subLabel: "美术馆 · 科教文化",
         category: "科教文化",
@@ -841,7 +732,7 @@
       },
       {
         id: "wangfujing",
-        icon: "bag",
+        icon: "shop",
         name: "王府井",
         subLabel: "商业步行街 · 购物商圈",
         category: "购物商圈",
@@ -855,7 +746,7 @@
       },
       {
         id: "sanlitun",
-        icon: "bag",
+        icon: "shop",
         name: "三里屯",
         subLabel: "太古里商圈 · 购物商圈",
         category: "购物商圈",
@@ -869,7 +760,7 @@
       },
       {
         id: "shougang",
-        icon: "factory",
+        icon: "ski",
         name: "首钢园",
         subLabel: "冬奥工业遗址 · 休闲娱乐",
         category: "休闲娱乐",
@@ -903,41 +794,21 @@
       "S1": "#A45A2A"
     };
 
-    // Map Amap official POI type string ("大类;中类;小类") strictly to category & icon (NEVER scans address!)
-    function classifyAmapPoi(typeStr, nameStr) {
-      const parts = (typeStr || "").split(";").map((x) => x.trim()).filter(Boolean);
-      const major = parts[0] || "";
-      const fullType = parts.join(" ");
-      const name = nameStr || "";
-
-      if (major.includes("餐饮")) {
-        const icon = /咖啡|茶|甜品|冷饮|奶茶/.test(fullType + name) ? "coffee" : "utensils";
-        return { category: "餐饮美食", icon };
-      }
-      if (major.includes("住宿") || /酒店|宾馆|民宿|旅馆|青旅/.test(fullType)) {
-        return { category: "住宿酒店", icon: "bed" };
-      }
-      if (major.includes("购物") || /商场|购物中心|商业街|百货|超市|市场/.test(fullType)) {
-        return { category: "购物商圈", icon: "bag" };
-      }
-      if (major.includes("科教文化") || /博物馆|美术馆|展览馆|图书馆|剧院|学校|大学|纪念馆|科技馆|艺术/.test(fullType)) {
-        const icon = /学校|大学|学院/.test(fullType) ? "school"
-          : /艺术|画廊/.test(fullType + name) ? "palette" : "museum";
-        return { category: "科教文化", icon };
-      }
-      if (major.includes("体育休闲") || /影院|酒吧|娱乐|游乐|温泉|洗浴|体育|健身|滑雪|演出/.test(fullType)) {
-        return { category: "休闲娱乐", icon: "ticket" };
-      }
-      if (major.includes("交通设施") || /火车站|机场|地铁站|客运站|停车场/.test(fullType)) {
-        return { category: "交通出行", icon: "train" };
-      }
-      if (major.includes("风景名胜") || /公园|景点|古迹|寺庙|广场|风景|遗产|园林|长城/.test(fullType)) {
-        const icon = /公园|植物园|园林|动物园/.test(fullType) ? "tree"
-          : /寺|庙|观|坛|塔|宫|殿/.test(fullType + name) ? "temple"
-          : /湖|河|水|海/.test(fullType) ? "waves" : "landmark";
-        return { category: "风景名胜", icon };
-      }
-      return { category: "其他地点", icon: "pin" };
+    // 按高德类型（“大类;中类;小类”）归入分类，不看名称和地址。图标由 place-icons.js 决定。
+    function classifyAmapPoi(typeStr) {
+      const major = (typeStr || "").split(";")[0];
+      const type = typeStr || "";
+      const rules = [
+        ["餐饮美食", /餐饮/, null],
+        ["住宿酒店", /住宿/, /酒店|宾馆|民宿|旅馆|青旅/],
+        ["购物商圈", /购物/, /商场|购物中心|商业街|百货|超市|市场/],
+        ["科教文化", /科教文化/, /博物馆|美术馆|展览馆|图书馆|剧院|学校|大学|纪念馆|科技馆|艺术/],
+        ["休闲娱乐", /体育休闲/, /影院|酒吧|娱乐|游乐|温泉|洗浴|体育|健身|滑雪|演出/],
+        ["交通出行", /交通设施/, /火车站|机场|地铁站|客运站|停车场/],
+        ["风景名胜", /风景名胜/, /公园|景点|古迹|寺庙|广场|风景|遗产|园林|长城/]
+      ];
+      const byMajor = rules.find(([, pattern]) => pattern.test(major));
+      return (byMajor || rules.find(([, , pattern]) => pattern?.test(type)))?.[0] || "其他地点";
     }
 
     // WGS-84 to GCJ-02 transform (for browser GPS geolocation alignment on Amap)
@@ -974,7 +845,7 @@
     const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
     const gate = document.getElementById("invite-gate");
     const gateHint = document.getElementById("invite-hint");
-    let customPlaces = [], deletedDefaultIds = new Set(), placeOverrides = {}, sharedPlans = [];
+    let customPlaces = [], deletedDefaultIds = new Set(), placeOverrides = {};
     let revision = -1, syncing = false, denied = false;
 
     function esc(value) {
@@ -1012,23 +883,21 @@
       customPlaces = data.custom;
       deletedDefaultIds = new Set(data.deleted);
       placeOverrides = data.overrides && typeof data.overrides === "object" ? data.overrides : {};
-      sharedPlans = Array.isArray(data.plans) ? data.plans : [];
+      hotelId = data.hotel || "";
+      planPanel.update(Array.isArray(data.plans) ? data.plans : []);
       state.visited = new Set(data.visited);
       refreshHotels();
       if (!getAllPlaces().some(p => p.id === state.activeId)) state.activeId = null;
       gate.hidden = true;
       document.getElementById("trip").hidden = false;
+      sheet.refresh();
       renderAll(false);
-      if (planModal && !planModal.classList.contains("hidden")) {
-        populatePlanPlaces();
-        renderPlans();
-      }
       if (!routeModal.classList.contains("hidden") || routeKey) populateRouteSelects();
       if (initial) {
         refreshSortLocation(false);
         map.invalidateSize();
         TILE_LAYERS["gaode-street"].addTo(map);
-        fitBoundsToItems(getAllPlaces(), 11);
+        if (!fitPlanDay()) fitMostPlaces(getMapPlaces());
       }
     }
     async function refreshTrip() {
@@ -1068,24 +937,6 @@
       return [...ATTRACTIONS.filter((a) => !deletedDefaultIds.has(a.id)), ...customPlaces]
         .map((place) => ({ ...place, ...(placeOverrides[place.id] || {}) }));
     }
-
-    // 先建立一个独立的编辑入口，确保动态卡片或弹窗渲染异常时仍能打开编辑面板。
-    window.editPlace = function(id) {
-      const item = getAllPlaces().find(p => p.id === id);
-      const modal = document.getElementById("edit-place-modal");
-      const nameInput = document.getElementById("edit-place-name");
-      const noteInput = document.getElementById("edit-place-note");
-      if (!item || !modal || !nameInput || !noteInput) return;
-      window.__editingPlaceId = id;
-      nameInput.value = item.name || "";
-      noteInput.value = item.note || "";
-      modal.classList.remove("hidden");
-      setTimeout(() => nameInput.focus(), 60);
-    };
-    window.openPlanModal = function() {
-      const modal = document.getElementById("plan-modal");
-      if (modal) modal.classList.remove("hidden");
-    };
 
     function badge(line) {
       const color = SUBWAY_COLORS[line] || "#475569";
@@ -1132,13 +983,15 @@
       ])
     };
 
+    const TODAY = "@day";  // “今日地点”筛选：计划中所选日期的地点
     const state = {
       selectedCategory: "全部",
       searchQuery: "",
       activeId: null,
       currentLayer: "gaode-street",
       visited: new Set(),
-      mobileShowList: false
+      module: "places",
+      mapView: "all"
     };
 
     const map = L.map("map", {
@@ -1150,24 +1003,46 @@
 
     const routeLayer = L.layerGroup().addTo(map);
     const markersLayer = L.layerGroup().addTo(map);
-    const detailPopup = L.popup({ maxWidth: 292, offset: [0, -42] });
+    const detailPopup = L.popup({ maxWidth: 292, offset: [0, -42], autoPan: false });
     const clusterPopup = L.popup({ offset: [0, -40] });
 
     let toastTimer = null;
-    function showToast(msg) {
+    function showToast(msg, action) {
       const el = document.getElementById("toast");
       el.textContent = msg;
+      if (action) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = action.label;
+        btn.addEventListener("click", () => { hideToast(); action.run(); });
+        el.append(btn);
+      }
+      el.classList.toggle("pointer-events-none", !action);
       el.classList.remove("opacity-0", "translate-y-2");
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        el.classList.add("opacity-0", "translate-y-2");
-      }, 2200);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, action ? 7000 : 2200);
+    }
+    function hideToast() {
+      document.getElementById("toast").classList.add("opacity-0", "translate-y-2", "pointer-events-none");
+    }
+
+    // “当天计划”只显示当天的地点（和正在查看的地点）；当天没有地点时显示全部。
+    function getMapPlaces() {
+      if (state.mapView === "day") {
+        const { stops } = planPanel.day();
+        const all = getAllPlaces();
+        return stops.size ? all.filter(p => stops.has(p.id) || p.id === state.activeId) : all;
+      }
+      return state.module === "plan" ? getAllPlaces() : getFilteredAttractions();
     }
 
     function getFilteredAttractions() {
       const q = state.searchQuery.trim().toLowerCase();
+      const { stops } = planPanel.day();
       return getAllPlaces().filter((item) => {
-        if (state.selectedCategory !== "全部" && item.category !== state.selectedCategory) return false;
+        if (state.selectedCategory === TODAY) {
+          if (!stops.has(item.id)) return false;
+        } else if (state.selectedCategory !== "全部" && item.category !== state.selectedCategory) return false;
         if (q) {
           const hay = `${item.name} ${item.subLabel || ""} ${item.category} ${item.address} ${item.metro} ${item.tip} ${item.note || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -1180,9 +1055,10 @@
       const color = CATEGORY_COLORS[item.category] || "#64748B";
       const isVisited = state.visited.has(item.id);
       const appUrl = getAmapAppUrl(item);
-      const iconSvg = ICONS[item.icon] || ICONS.pin;
+      const iconSvg = iconOf(item);
+      const planned = planPanel.describe(item.id);
       const closedBadge = item.mondayClosed
-        ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">周一闭馆</span>`
+        ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-warn text-warn text-[10px] font-semibold">周一闭馆</span>`
         : "";
       return `
         <div class="font-sans">
@@ -1196,63 +1072,29 @@
               <div class="text-[10px] opacity-85 truncate">${esc(item.subLabel || item.category)}</div>
             </div>
           </div>
-          <div class="p-3 bg-white space-y-2 text-[11px] text-[#334155]">
+          <div class="p-3 bg-surface space-y-2 text-[11px] text-ink">
             <div class="flex items-start gap-1.5">
-              <span class="font-semibold text-[#1E242B] shrink-0">地址：</span>
+              <span class="font-semibold text-ink shrink-0">地址：</span>
               <span>${esc(item.address)}</span>
             </div>
             <div class="flex items-start gap-1.5">
-              <span class="font-semibold text-[#1E242B] shrink-0">时间：</span>
+              <span class="font-semibold text-ink shrink-0">时间：</span>
               <span>${esc(item.hours)} ${closedBadge}</span>
             </div>
             <div class="flex items-start gap-1.5">
-              <span class="font-semibold text-[#1E242B] shrink-0">交通：</span>
+              <span class="font-semibold text-ink shrink-0">交通：</span>
               <span>${formatMetroHtml(item.metro)}</span>
             </div>
-            <div class="pt-1 border-t border-[#EEEAE0] text-[#475569]">${esc(item.tip)}</div>
-            ${item.note ? `<div class="rounded-lg bg-[#F7F5F0] border border-[#EEEAE0] px-2.5 py-2 text-[#5C6672]"><span class="font-semibold text-[#1E242B]">备注：</span>${esc(item.note)}</div>` : ""}
-            <div class="pt-1.5 space-y-1.5">
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onclick="window.openRouteTo('${item.id}')"
-                  class="flex-1 inline-flex items-center justify-center gap-1 py-2 px-2 rounded-lg text-[11px] font-semibold bg-[#1677FF] text-white hover:bg-[#0958D9] transition shadow-sm"
-                >
-                  ${ICONS.transit}
-                  <span>站内公交规划</span>
-                </button>
-                <a
-                  href="${appUrl}"
-                  class="amap-app-btn py-2 px-2 rounded-lg text-[11px] font-semibold bg-[#1E242B] text-white hover:bg-[#333C46] transition shrink-0"
-                  title="唤起高德 App 实时导航"
-                >
-                  高德App
-                </a>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onclick="window.toggleVisited('${item.id}')"
-                  class="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition border ${isVisited ? 'bg-[#2A6F5E] text-white border-[#2A6F5E]' : 'bg-[#F7F5F0] text-[#1E242B] border-[#E6E0D4] hover:bg-[#ECE7DC]'}"
-                >
-                  ${isVisited ? '✓ 已打卡' : '标记已打卡'}
-                </button>
-                <button
-                  type="button"
-                  data-edit-id="${item.id}"
-                  onclick="window.editPlace && window.editPlace(this.dataset.editId)"
-                  class="popup-edit-place-btn py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-white border border-[#E6E0D4] text-[#2867A8] hover:bg-blue-50 transition"
-                >
-                  编辑
-                </button>
-                <button
-                  type="button"
-                  onclick="window.deletePlace('${item.id}')"
-                  class="py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-white border border-[#E6E0D4] text-[#B83B2E] hover:bg-[#B83B2E]/10 transition"
-                >
-                  删除地点
-                </button>
-              </div>
+            <div class="pt-1 border-t line text-muted">${esc(item.tip)}</div>
+            ${item.note ? `<div class="rounded-lg bg-paper border line px-2.5 py-2 text-muted"><span class="font-semibold text-ink">备注：</span>${esc(item.note)}</div>` : ""}
+            ${planned ? `<div class="popup-plan-note">行程：${esc(planned)}</div>` : ""}
+            <div class="popup-actions">
+              <button type="button" class="ui-btn is-route popup-route-btn" onclick="window.openRouteTo('${item.id}')">${TRANSIT_ICON}公交路线</button>
+              <a href="${appUrl}" class="ui-btn" title="在高德 App 中导航">高德导航</a>
+            </div>
+            <div class="popup-actions is-secondary">
+              <button type="button" class="ui-btn" onclick="window.addToPlan('${item.id}')">排进计划</button>
+              <button type="button" class="ui-btn ${isVisited ? "is-on" : ""}" onclick="window.toggleVisited('${item.id}')">${isVisited ? "✓ 已打卡" : "打卡"}</button>
             </div>
           </div>
         </div>
@@ -1266,15 +1108,16 @@
 
       // Only show "全部" plus categories that have at least 1 place (keeps bar ultra clean!)
       const activeCats = Object.keys(CATEGORY_COLORS).filter((cat) => counts[cat] > 0);
-      if (state.selectedCategory !== "全部" && !counts[state.selectedCategory]) {
+      counts[TODAY] = planPanel.day().stops.size;
+      if (!["全部", TODAY].includes(state.selectedCategory) && !counts[state.selectedCategory]) {
         state.selectedCategory = "全部";
       }
 
-      const categories = ["全部", ...activeCats];
+      const categories = ["全部", TODAY, ...activeCats];
       const container = document.getElementById("category-chips");
       container.innerHTML = categories.map((cat) => {
         const active = state.selectedCategory === cat;
-        const dotColor = CATEGORY_COLORS[cat] || "#1E242B";
+        const dotColor = CATEGORY_COLORS[cat];
         const num = cat === "全部" ? all.length : (counts[cat] || 0);
         return `
           <button
@@ -1282,13 +1125,13 @@
             data-cat="${cat}"
             class="cat-chip-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${
               active
-                ? "bg-[#1E242B] text-white border-[#1E242B]"
-                : "bg-white text-[#5C6672] border-[#E6E0D4] hover:border-[#C7BFB0] hover:text-[#1E242B]"
+                ? "bg-strong text-white line-strong"
+                : "bg-surface text-muted line hover-line hover-ink"
             }"
           >
-            ${cat !== "全部" ? `<span class="w-2 h-2 rounded-full" style="background:${active ? "#FFFFFF" : dotColor};"></span>` : ""}
-            <span>${cat}</span>
-            <span class="text-[10px] ${active ? "opacity-75" : "text-[#8C959F]"}">${num}</span>
+            ${dotColor ? `<span class="w-2 h-2 rounded-full" style="background:${active ? "#FFFFFF" : dotColor};"></span>` : ""}
+            <span>${cat === TODAY ? planPanel.dayLabel("地点") : cat}</span>
+            <span class="text-[10px] ${active ? "opacity-75" : "text-muted"}">${num}</span>
           </button>
         `;
       }).join("");
@@ -1296,6 +1139,7 @@
       container.querySelectorAll(".cat-chip-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.selectedCategory = btn.dataset.cat;
+          hideToast();
           renderAll(true);
         });
       });
@@ -1310,7 +1154,7 @@
           </div>
         `).join("") + `
           <div class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full border-2 border-[#2A6F5E] bg-white shrink-0"></span>
+            <span class="w-2.5 h-2.5 rounded-full border-2 line-done bg-surface shrink-0"></span>
             <span>已打卡</span>
           </div>
         `;
@@ -1332,10 +1176,54 @@
       return groups;
     }
 
+    // 地图上未被控件、底部导航或面板遮住的区域。
+    function mapInsets() {
+      const size = map.getSize();
+      if (!sheet.isMobile()) return {top: size.x < 720 ? 60 : 16, right:16, bottom:16, left:16};
+      return {top:60, right:52, bottom:sheet.inset() + 8, left:8};
+    }
+
+    function visibleCenter() {
+      const size = map.getSize(), inset = mapInsets();
+      return L.point((inset.left + size.x - inset.right) / 2, (inset.top + size.y - inset.bottom) / 2);
+    }
+
+    const POPUP_GAP = 62;  // 标点坐标到气泡下沿的距离：偏移 42 加箭头 20
+    const LABEL_SPACE = 28; // 标点下方的名称
+    // 把“气泡 + 标点 + 名称”当作整体，算出标点应在的屏幕位置。
+    function popupLayout(html) {
+      const size = map.getSize(), inset = mapInsets();
+      const available = size.y - inset.top - inset.bottom;
+      const probe = document.createElement("div");
+      probe.className = "leaflet-popup-content";
+      probe.style.cssText = "position:absolute;visibility:hidden";
+      probe.innerHTML = html;
+      map.getContainer().append(probe);
+      const natural = probe.offsetHeight + 2;
+      probe.remove();
+      const maxHeight = Math.max(140, available - POPUP_GAP - LABEL_SPACE);
+      const height = Math.min(natural, maxHeight);
+      const total = height + POPUP_GAP + LABEL_SPACE;
+      return {
+        maxHeight,
+        point: L.point(
+          inset.left + (size.x - inset.left - inset.right) / 2,
+          inset.top + Math.max(0, available - total) / 2 + height + POPUP_GAP
+        )
+      };
+    }
+    function flyToPoint(item, point, zoom) {
+      const offset = point.subtract(map.getSize().divideBy(2));
+      const center = map.unproject(map.project([item.lat, item.lng], zoom).subtract(offset), zoom);
+      map.flyTo(center, zoom, { duration: 0.75 });
+    }
+
     function showPlacePopup(id) {
-      const item = getFilteredAttractions().find(p => p.id === id);
+      const item = getMapPlaces().find(p => p.id === id);
       if (!item) return detailPopup.remove();
-      detailPopup.setLatLng([item.lat, item.lng]).setContent(buildPopupHtml(item)).openOn(map);
+      const html = buildPopupHtml(item);
+      detailPopup.options.maxHeight = popupLayout(html).maxHeight;
+      detailPopup.setLatLng([item.lat, item.lng]).setContent(html).openOn(map);
     }
 
     function expandCluster(items) {
@@ -1348,7 +1236,7 @@
       }
       // 同一建筑内的地点可能共用坐标，最大级别下改为逐项选择。
       const content = document.createElement("div");
-      content.innerHTML = `<div class="bg-[#1E242B] text-white px-4 py-3">附近 ${items.length} 个地点</div>
+      content.innerHTML = `<div class="bg-strong text-white px-4 py-3">附近 ${items.length} 个地点</div>
         <div class="cluster-list">${items.map(p =>
           `<button type="button">${esc(p.name)}</button>`).join("")}</div>`;
       content.querySelectorAll("button").forEach((btn, i) => {
@@ -1361,29 +1249,47 @@
       markersLayer.clearLayers();
       const zoom = Math.round(map.getZoom());
       const size = zoom < 12 ? 20 : zoom < 14 ? 24 : zoom < 16 ? 30 : 36;
-      for (const {items} of groupPlaces(filtered, zoom)) {
+      const day = state.mapView === "day" ? planPanel.day() : null;
+      const stops = day ? day.stops : new Map();
+      if (day && day.path.length > 1) {
+        L.polyline(day.path.map(p => [p.lat, p.lng]), {
+          color: "#C2503E", weight: 4, opacity: 0.85, dashArray: "1, 9", interactive: false
+        }).addTo(markersLayer);
+      }
+      // 当天的地点单独分组，不会被其他地点合并掉。
+      const groups = [
+        ...groupPlaces(filtered.filter(p => stops.has(p.id)), zoom),
+        ...groupPlaces(filtered.filter(p => !stops.has(p.id)), zoom)
+      ];
+      for (const {items} of groups) {
         const item = items[0];
+        const labels = items.flatMap(p => stops.get(p.id) || []);
+        const isStop = labels.length > 0;
         const active = state.activeId === item.id;
         const visited = state.visited.has(item.id);
         const color = CATEGORY_COLORS[item.category] || "#64748B";
         const grouped = items.length > 1;
-        const diameter = grouped ? Math.min(30, size + 4) : active ? Math.min(36, size + 6) : size;
+        const diameter = isStop ? 32 : grouped ? Math.min(30, size + 4) : active ? Math.min(36, size + 6) : size;
+        const stopText = labels.length > 3 ? labels.slice(0, 2).join("·") + "…" : labels.join("·");
+        const width = isStop ? Math.max(diameter, 16 + stopText.length * 9) : diameter;
         const title = grouped ? `附近 ${items.length} 个地点，点击展开` : item.name;
-        const symbol = grouped
+        const symbol = isStop
+          ? `<div class="pin-stop ${labels.every(l => l === "待") ? "is-pending" : ""}">${stopText}</div>`
+          : grouped
           ? `<div class="pin-cluster">${items.length}</div>`
           : `<div class="pin-marker ${active ? "is-active" : ""} ${visited ? "is-visited" : ""}"
                 style="background:${color}; --pin-color:${color}">
-              ${ICONS[item.icon] || ICONS.pin}
+              ${iconOf(item)}
               ${visited ? '<span class="pin-visited-dot">✓</span>' : ""}
             </div>`;
         const label = !grouped || active ? `<span class="pin-label" hidden>${esc(item.name)}</span>` : "";
         const icon = L.divIcon({
           className: "custom-pin-wrap" + (active ? " is-active" : ""),
           html: symbol + label,
-          iconSize: [diameter, diameter],
-          iconAnchor: [diameter / 2, diameter + 5]
+          iconSize: [width, diameter],
+          iconAnchor: [width / 2, diameter + 5]
         });
-        const marker = L.marker([item.lat, item.lng], {icon, title, zIndexOffset: active ? 1000 : 0})
+        const marker = L.marker([item.lat, item.lng], {icon, title, zIndexOffset: active ? 1000 : isStop ? 500 : 0})
           .addTo(markersLayer);
         marker.getElement().setAttribute("aria-label", title);
         marker.on("click", () => {
@@ -1442,7 +1348,7 @@
       map.getContainer().classList.remove("zooming");
       if (revision < 0) return;
       clusterPopup.remove();
-      renderMap(getFilteredAttractions());
+      renderMap(getMapPlaces());
     });
     map.on("moveend resize popupopen popupclose", scheduleLabels);
 
@@ -1468,35 +1374,28 @@
     }
     sortSelect.value = preference("sort") || "smart";
     if (!sortSelect.value) sortSelect.value = "smart";
-    let hotelId = preference("hotel") || "";
+    let hotelId = "";  // 所有人共用，由服务端保存
     let hotel = null;
     let myPosition = null;
 
     function refreshHotels() {
       const places = getAllPlaces();
       hotel = places.find(p => p.id === hotelId);
-      if (!hotel && hotelId) {
-        hotelId = "";
-        preference("hotel", "");
-      }
       const options = [...places].sort((a,b) =>
         Number(b.category === "住宿酒店") - Number(a.category === "住宿酒店")
       ).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
       for (const select of [hotelSelect, planHotel]) {
         select.innerHTML = '<option value="">选择已添加的地点</option>' + options;
-        select.value = hotelId;
+        select.value = hotel ? hotelId : "";
       }
       hotelBack.hidden = !hotel;
     }
 
     for (const select of [hotelSelect, planHotel]) {
-      select.addEventListener("change", () => {
-        hotelId = select.value;
-        preference("hotel", hotelId);
-        refreshHotels();
-        renderCards(getFilteredAttractions());
+      select.addEventListener("change", async () => {
+        if (!await changeTrip("hotel", {id: select.value})) return refreshHotels();
         populateRouteSelects();
-        showToast(hotel ? "已在本机设置当前酒店" : "已取消当前酒店");
+        showToast(hotel ? "已设为大家共用的酒店" : "已取消共用酒店");
       });
     }
 
@@ -1510,12 +1409,21 @@
       });
     }
 
+    // 人还没到目的地时，“距我几百公里”没有意义，改用酒店作参照。
+    const NEARBY_METERS = 100000;
+    function nearbyPosition() {
+      return myPosition && getAllPlaces().some(p => map.distance(myPosition, p) < NEARBY_METERS) ? myPosition : null;
+    }
+
     async function refreshSortLocation(explicit) {
       if (!["near","smart"].includes(sortSelect.value)) return;
       try {
         if (!explicit && (await navigator.permissions?.query({name:"geolocation"}))?.state !== "granted") return;
         myPosition = await locate();
         renderCards(getFilteredAttractions());
+        if (explicit && !nearbyPosition()) {
+          showToast(hotel ? "你离这些地点还很远，暂按距酒店远近排序" : "你离这些地点还很远，选择共用酒店后可按酒店排序");
+        }
       } catch {
         if (explicit) showToast(hotel ? "定位不可用，暂按距酒店远近排序" : "定位不可用");
       }
@@ -1524,7 +1432,7 @@
     sortSelect.addEventListener("change", () => {
       preference("sort", sortSelect.value);
       if (sortSelect.value === "hotel" && !hotel) {
-        showToast("请先在列表底部选择当前酒店");
+        showToast("请先在列表底部选择共用酒店");
         hotelSelect.focus();
       }
       renderCards(getFilteredAttractions());
@@ -1534,25 +1442,24 @@
 
     function sortedCards(filtered) {
       const mode = sortSelect.value;
-      const reference = mode === "hotel" ? hotel : myPosition || hotel;
+      const reference = mode === "hotel" ? hotel : nearbyPosition() || hotel;
       const rows = filtered.map((item, index) => ({
         item, index, distance: reference ? map.distance(reference, item) : null
       }));
       const categories = Object.keys(CATEGORY_COLORS);
-      const planTime = new Map();
-      for (const p of sharedPlans) {
-        if (!p.placeId) continue;
-        const key = `${p.date || "9999-99-99"} ${p.start || "99:99"}`;
-        if (!planTime.has(p.placeId) || key < planTime.get(p.placeId)) planTime.set(p.placeId, key);
-      }
+      const dayOrder = state.selectedCategory === TODAY ? [...planPanel.day().stops.keys()] : null;
+      const planOrder = new Map();
+      planPanel.sorted().forEach((p, i) => {
+        if (p.placeId && !planOrder.has(p.placeId)) planOrder.set(p.placeId, i);
+      });
       rows.sort((a,b) => {
         if (mode === "time") {
-          const ta = planTime.get(a.item.id) || "9999-99-99 99:99";
-          const tb = planTime.get(b.item.id) || "9999-99-99 99:99";
-          if (ta !== tb) return ta.localeCompare(tb);
+          const order = (planOrder.get(a.item.id) ?? 1e6) - (planOrder.get(b.item.id) ?? 1e6);
+          if (order) return order;
           return a.item.name.localeCompare(b.item.name, "zh-CN");
         }
         if (mode === "category") return categories.indexOf(a.item.category) - categories.indexOf(b.item.category);
+        if (mode === "smart" && dayOrder) return dayOrder.indexOf(a.item.id) - dayOrder.indexOf(b.item.id);
         if (mode === "smart") {
           const visited = Number(state.visited.has(a.item.id)) - Number(state.visited.has(b.item.id));
           if (visited) return visited;
@@ -1569,10 +1476,13 @@
     function renderCards(filtered) {
       const listEl = document.getElementById("cards-list");
       if (filtered.length === 0) {
+        const [title, hint] = state.selectedCategory === TODAY && !state.searchQuery.trim()
+          ? ["这天还没有安排地点", "切到「全部」，在地点卡片上点「排进计划」"]
+          : ["没有符合条件的地点", "可切换分类、清空搜索，或点右上角「＋ 添加」新地点"];
         listEl.innerHTML = `
-          <div class="bg-white border border-[#E6E0D4] rounded-2xl p-6 text-center">
-            <div class="text-sm font-semibold text-[#1E242B]">没有符合条件的地点</div>
-            <p class="text-xs text-[#5C6672] mt-1">可切换分类、清空搜索，或点右上角「＋ 添加」新地点</p>
+          <div class="bg-surface border line rounded-2xl p-6 text-center">
+            <div class="text-sm font-semibold text-ink">${title}</div>
+            <p class="text-xs text-muted mt-1">${hint}</p>
           </div>
         `;
         return;
@@ -1583,15 +1493,15 @@
         const isActive = state.activeId === item.id;
         const isVisited = state.visited.has(item.id);
         const appUrl = getAmapAppUrl(item);
-        const iconSvg = ICONS[item.icon] || ICONS.pin;
+        const iconSvg = iconOf(item);
 
         return `
           <article
             data-card-id="${item.id}"
-            class="spot-card cursor-pointer bg-white rounded-2xl p-3.5 border transition-all duration-150 ${
+            class="spot-card ${isActive ? "is-active" : ""} cursor-pointer bg-surface rounded-2xl p-3.5 border transition-all duration-150 ${
               isActive
-                ? "border-[#B83B2E] ring-2 ring-[#B83B2E]/15 shadow-md"
-                : "border-[#E6E0D4] hover:border-[#CFC6B6] hover:shadow-sm"
+                ? "line-accent ring-2 ui-ring shadow-md"
+                : "line hover-line hover:shadow-sm"
             }"
           >
             <div class="flex items-start gap-3">
@@ -1599,75 +1509,39 @@
                 <div class="w-9 h-9 rounded-full text-white flex items-center justify-center shadow-sm" style="background:${color};">
                   <div class="w-[18px] h-[18px]">${iconSvg}</div>
                 </div>
-                ${isVisited ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#2A6F5E] text-white border-2 border-white text-[9px] font-bold flex items-center justify-center">✓</span>` : ""}
+                ${isVisited ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-done text-white border-2 line-surface text-[9px] font-bold flex items-center justify-center">✓</span>` : ""}
               </div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
-                    <h3 class="text-sm font-bold text-[#1E242B] leading-snug truncate">${esc(item.name)}</h3>
-                    <p class="text-[11px] text-[#5C6672] truncate">${esc(item.subLabel || item.category)}</p>
+                    <h3 class="text-sm font-bold text-ink leading-snug truncate">${esc(item.name)}</h3>
+                    <p class="text-[11px] text-muted truncate">${esc(item.subLabel || item.category)}</p>
                   </div>
-                  <div class="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      data-visit-id="${item.id}"
-                      class="visit-toggle-btn text-[11px] font-semibold px-2 py-1 rounded-lg border transition ${
-                        isVisited
-                          ? "bg-[#2A6F5E]/10 text-[#2A6F5E] border-[#2A6F5E]/30"
-                          : "bg-[#F7F5F0] text-[#5C6672] border-[#E6E0D4] hover:text-[#1E242B]"
-                      }"
-                    >
-                      ${isVisited ? "已打卡" : "打卡"}
-                    </button>
-                    <button
-                      type="button"
-                      data-edit-id="${item.id}"
-                      onclick="window.editPlace && window.editPlace(this.dataset.editId)"
-                      class="edit-place-btn text-[11px] text-[#2867A8] hover:bg-blue-50 px-1.5 py-1 rounded-lg transition"
-                      title="编辑名称和备注"
-                    >
-                      编辑
-                    </button>
-                    <button
-                      type="button"
-                      data-delete-id="${item.id}"
-                      class="delete-custom-btn text-[11px] text-[#8C959F] hover:text-[#B83B2E] hover:bg-[#B83B2E]/10 px-1.5 py-1 rounded-lg transition"
-                      title="删除此地点"
-                    >
-                      ✕
-                    </button>
-                  </div>
+                  <button type="button" data-visit-id="${item.id}" class="visit-toggle-btn ui-btn ${isVisited ? "is-on" : ""}">${isVisited ? "✓ 已打卡" : "打卡"}</button>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                   <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full text-white" style="background:${color};">${item.category}</span>
-                  ${item.mondayClosed ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">周一闭馆</span>` : ""}
-                  ${item === hotel ? '<span class="text-[11px] text-[#2A6F5E] font-semibold">当前酒店</span>' : ""}
-                  ${caption ? `<span class="text-[11px] text-[#5C6672]" title="直线距离">${caption}</span>` : ""}
+                  ${item.mondayClosed ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-warn text-warn border line-warn">周一闭馆</span>` : ""}
+                  ${item === hotel ? '<span class="text-[11px] text-route font-semibold">共用酒店</span>' : ""}
+                  ${caption ? `<span class="text-[11px] text-muted" title="直线距离">${caption}</span>` : ""}
                 </div>
 
-                <div class="mt-2 space-y-1 text-[11px] text-[#475569]">
-                  <div class="truncate"><span class="text-[#1E242B] font-medium">时间：</span>${esc(item.hours)}</div>
-                  <div class="leading-relaxed"><span class="text-[#1E242B] font-medium">交通：</span>${formatMetroHtml(item.metro)}</div>
-                  <div class="text-[#5C6672] leading-relaxed">${esc(item.tip)}</div>
-                  ${item.note ? `<div class="place-note mt-1.5 px-2.5 py-2 rounded-lg bg-[#F7F5F0] border border-[#EEEAE0] text-[#5C6672]"><span class="font-medium text-[#1E242B]">备注：</span>${esc(item.note)}</div>` : ""}
+                <div class="card-details mt-2 space-y-1 text-[11px] text-muted">
+                  <div class="truncate"><span class="text-ink font-medium">时间：</span>${esc(item.hours)}</div>
+                  <div class="leading-relaxed"><span class="text-ink font-medium">交通：</span>${formatMetroHtml(item.metro)}</div>
+                  <div class="text-muted leading-relaxed">${esc(item.tip)}</div>
+                  ${item.note ? `<div class="place-note mt-1.5 px-2.5 py-2 rounded-lg bg-paper border line text-muted"><span class="font-medium text-ink">备注：</span>${esc(item.note)}</div>` : ""}
                 </div>
 
-                <div class="mt-2.5 flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-route-id="${item.id}"
-                    class="card-route-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#1677FF] hover:bg-[#0958D9] text-white text-[11px] font-semibold transition shadow-sm"
-                  >
-                    ${ICONS.transit}
-                    <span>公交规划</span>
-                  </button>
-                  <a
-                    href="${appUrl}"
-                    class="transit-link-btn inline-flex items-center justify-center px-2.5 py-1.5 rounded-xl bg-[#1E242B] hover:bg-[#333C46] text-white text-[11px] font-semibold transition"
-                  >
-                    高德App
-                  </a>
+                <div class="card-actions">
+                  <button type="button" data-plan-id="${item.id}" class="card-plan-btn ui-btn is-primary">排进计划</button>
+                  <button type="button" data-route-id="${item.id}" class="card-route-btn ui-btn">公交路线</button>
+                  <a href="${appUrl}" class="ui-btn" title="在高德 App 中导航">高德导航</a>
+                  <span class="card-minor">
+                  <button type="button" data-edit-id="${item.id}" class="edit-place-btn ui-btn is-quiet">编辑</button>
+                  <button type="button" data-delete-id="${item.id}" class="delete-custom-btn ui-btn is-quiet">删除</button>
+                  </span>
                 </div>
               </div>
             </div>
@@ -1677,41 +1551,22 @@
 
       listEl.querySelectorAll(".spot-card").forEach((card) => {
         card.addEventListener("click", (e) => {
-          if (e.target.closest(".visit-toggle-btn") || e.target.closest(".transit-link-btn") || e.target.closest(".delete-custom-btn") || e.target.closest(".edit-place-btn") || e.target.closest(".card-route-btn")) return;
-          focusAttraction(card.dataset.cardId);
+          if (e.target.closest("button, a")) return;
+          focusAttraction(card.dataset.cardId, true);
         });
       });
 
-      listEl.querySelectorAll(".visit-toggle-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          window.toggleVisited(btn.dataset.visitId);
-        });
-      });
-
-      listEl.querySelectorAll(".delete-custom-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          window.deletePlace(btn.dataset.deleteId);
-        });
-      });
-
-      listEl.querySelectorAll(".card-route-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          window.openRouteTo(btn.dataset.routeId);
-        });
-      });
+      const actions = [
+        [".visit-toggle-btn", btn => window.toggleVisited(btn.dataset.visitId)],
+        [".delete-custom-btn", btn => window.deletePlace(btn.dataset.deleteId)],
+        [".edit-place-btn", btn => window.editPlace(btn.dataset.editId)],
+        [".card-route-btn", btn => window.openRouteTo(btn.dataset.routeId)],
+        [".card-plan-btn", btn => window.addToPlan(btn.dataset.planId)]
+      ];
+      for (const [selector, run] of actions) {
+        listEl.querySelectorAll(selector).forEach(btn => btn.addEventListener("click", () => run(btn)));
+      }
     }
-
-    // 编辑按钮统一由页面级事件处理，动态卡片和 Leaflet 弹窗都能使用。
-    document.addEventListener("click", (e) => {
-      const btn = e.target.closest(".edit-place-btn, .popup-edit-place-btn");
-      if (!btn) return;
-      e.preventDefault();
-      e.stopPropagation();
-      window.editPlace(btn.dataset.editId);
-    }, true);
 
     function updateProgress() {
       const done = state.visited.size;
@@ -1719,35 +1574,66 @@
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
       document.getElementById("header-progress-text").textContent = `${done} / ${total}`;
       document.getElementById("header-progress-bar").style.width = `${pct}%`;
-      const mobilePill = document.getElementById("mobile-pill-count");
-      if (mobilePill) mobilePill.textContent = `${done}/${total}`;
-      const drawerProg = document.getElementById("mobile-drawer-progress");
-      if (drawerProg) drawerProg.textContent = `已打卡 ${done} / ${total}`;
+      document.getElementById("panel-progress").textContent = `打卡 ${done}/${total}`;
     }
 
     function fitBoundsToItems(items, maxZoom = 14) {
       if (items.length === 0) return;
+      const inset = mapInsets();
       if (items.length === 1) {
-        map.flyTo([items[0].lat, items[0].lng], 14, { duration: 0.7 });
+        flyToPoint(items[0], visibleCenter(), 14);
         return;
       }
-      const bounds = L.latLngBounds(items.map((i) => [i.lat, i.lng]));
-      map.flyToBounds(bounds, { padding: [55, 55], maxZoom, duration: 0.75 });
+      flyToBounds(L.latLngBounds(items.map((i) => [i.lat, i.lng])), maxZoom);
+    }
+    function flyToBounds(bounds, maxZoom) {
+      const inset = mapInsets();
+      map.flyToBounds(bounds, {
+        paddingTopLeft: [inset.left + 30, inset.top + 30],
+        paddingBottomRight: [inset.right + 30, inset.bottom + 30],
+        maxZoom, duration: 0.75
+      });
+    }
+    // 放大到刚好装下大多数地点，返回装下的数量。偏远的少数地点不参与。
+    const FOCUS_ZOOM = 15;
+    function fitMostPlaces(places) {
+      const inset = mapInsets(), size = map.getSize();
+      const view = { width: size.x - inset.left - inset.right - 60, height: size.y - inset.top - inset.bottom - 60 };
+      const points = places.map(place => ({ place, ...map.project([place.lat, place.lng], FOCUS_ZOOM) }));
+      const chosen = MapFocus.majority(points, {width: Math.max(80, view.width), height: Math.max(80, view.height)}).map(p => p.place);
+      fitBoundsToItems(chosen, FOCUS_ZOOM);
+      return chosen.length;
+    }
+    function fitPlanDay() {
+      if (state.mapView !== "day") return false;
+      const stops = planPanel.day().stops;
+      const items = getAllPlaces().filter(p => stops.has(p.id));
+      fitBoundsToItems(items, 15);
+      return items.length > 0;
     }
 
-    function focusAttraction(id) {
+    // 从列表选择时面板保持半屏，只移动地图；直接点标点时收起面板并弹出气泡。
+    function focusAttraction(id, fromList = false) {
       const item = getAllPlaces().find((a) => a.id === id);
       if (!item) return;
+      const popup = !(fromList && sheet.isMobile());
       state.activeId = id;
-      const filtered = getFilteredAttractions();
-      renderCards(filtered);
       map.closePopup();
-      renderMap(filtered);
-      if (window.innerWidth < 1024 && state.mobileShowList) setMobileView(false);
+      sheet.set(popup ? "peek" : "half");
+      renderCards(getFilteredAttractions());
+      planPanel.render();
+      renderMap(getMapPlaces());
+      const zoom = Math.max(14, map.getZoom());
+      if (!popup) {
+        // 等面板停稳后，再让选中的卡片完整露出来。
+        setTimeout(() => document.querySelector(".module-panel:not([hidden]) .is-active")
+          ?.scrollIntoView({ block: "center", behavior: "smooth" }), 300);
+        return flyToPoint(item, visibleCenter(), zoom);
+      }
       map.once("moveend", () => {
         if (state.activeId === id) showPlacePopup(id);
       });
-      map.flyTo([item.lat, item.lng], Math.max(14, map.getZoom()), { duration: 0.75 });
+      flyToPoint(item, popupLayout(buildPopupHtml(item)).point, zoom);
     }
 
     window.toggleVisited = async function(id) {
@@ -1757,32 +1643,88 @@
       if (await changeTrip("visit",{id,done})) showToast((done ? "已打卡 " : "已取消打卡 ") + item.name);
     };
 
-    function setMobileView(showList) {
-      state.mobileShowList = showList;
-      const sidebar = document.getElementById("sidebar-panel");
-      const backdrop = document.getElementById("drawer-backdrop");
-      if (window.innerWidth >= 1024) {
-        sidebar.classList.remove("is-open");
-        if (backdrop) backdrop.classList.add("hidden");
-        return;
-      }
-      sidebar.classList.toggle("is-open", showList);
-      if (backdrop) backdrop.classList.toggle("hidden", !showList);
+    const sheet = createSheet({
+      panel: document.getElementById("sidebar-panel"),
+      header: document.querySelector(".module-tabs"),
+      onChange: () => map.closePopup()
+    });
+    function syncModuleButtons() {
+      document.querySelectorAll("[data-module]").forEach(btn =>
+        btn.setAttribute("aria-pressed", String(btn.dataset.module === state.module)));
+    }
+    function setModule(name) {
+      const changed = state.module !== name;
+      state.module = name;
+      if (changed) state.mapView = name === "plan" ? "day" : "all";
+      preference("module", name);
+      document.getElementById("places-panel").hidden = name !== "places";
+      document.getElementById("plan-panel").hidden = name !== "plan";
+      syncModuleButtons();
+      if (!changed || revision < 0) return;
+      map.closePopup();
+      renderAll(false);
+      if (fitPlanDay() || !sheet.isMobile()) return;
+      // 手机上由标签负责切换地图范围：地点看全部，计划看当天。
+      fitBoundsToItems(getMapPlaces(), 12);
+      if (name === "plan") showToast("这天还没有安排地点，先显示全部");
+    }
+
+    function setMapView(view) {
+      state.mapView = view;
+      map.closePopup();
+      clusterPopup.remove();
+      state.activeId = null;
+      renderAll(false);
+      if (view === "all") return fitBoundsToItems(getMapPlaces(), 12);
+      if (!fitPlanDay()) showToast("这天还没有安排地点，先显示全部");
+    }
+    function syncMapView() {
+      document.querySelectorAll("[data-view]").forEach(btn =>
+        btn.setAttribute("aria-pressed", String(btn.dataset.view === state.mapView)));
+      document.querySelector('[data-view="day"]').textContent = planPanel.dayLabel();
+      const [month, day] = planPanel.monthDay();
+      const tab = document.querySelector(".tab-date");
+      tab.setAttribute("aria-label", `正在查看${month}月${day}日的计划`);
+      tab.querySelector("b").textContent = month;
+      tab.querySelector("i").textContent = day;
     }
 
     function renderAll(shouldFitBounds = false) {
+      syncMapView();
       renderCategoryChips();
       const filtered = getFilteredAttractions();
       clusterPopup.remove();
-      if (map.hasLayer(detailPopup)) showPlacePopup(state.activeId);
       renderSummary(filtered);
-      renderMap(filtered);
+      renderMap(getMapPlaces());
       renderCards(filtered);
+      planPanel.render();
+      if (map.hasLayer(detailPopup)) showPlacePopup(state.activeId);
       updateProgress();
       if (shouldFitBounds && filtered.length > 0) {
         fitBoundsToItems(filtered);
       }
     }
+
+    const planPanel = createPlanPanel({
+      panel: document.getElementById("plan-panel"),
+      dialog: document.getElementById("plan-dialog"),
+      esc,
+      getPlaces: getAllPlaces,
+      getActiveId: () => state.activeId,
+      change: changeTrip,
+      toast: showToast,
+      focusPlace: id => focusAttraction(id, true),
+      onDayChange: () => {
+        if (state.module === "plan") state.mapView = "day";
+        renderAll(false);
+        if (state.mapView !== "day") return;
+        map.closePopup();
+        fitPlanDay();
+      }
+    });
+    window.addToPlan = function(id) {
+      planPanel.openDialog({placeId: id});
+    };
 
     // Sidebar & Map controls
     const searchInput = document.getElementById("search-input");
@@ -1808,47 +1750,68 @@
         state.currentLayer = key;
         document.querySelectorAll(".layer-btn").forEach((b) => {
           const isCurrent = b.dataset.layer === key;
-          b.classList.toggle("bg-[#1E242B]", isCurrent);
+          b.classList.toggle("bg-strong", isCurrent);
           b.classList.toggle("text-white", isCurrent);
-          b.classList.toggle("text-[#5C6672]", !isCurrent);
-          b.classList.toggle("hover:bg-[#F7F5F0]", !isCurrent);
+          b.classList.toggle("text-muted", !isCurrent);
+          b.classList.toggle("hover-soft", !isCurrent);
         });
       });
     });
 
-    document.getElementById("btn-fit-all").addEventListener("click", () => {
-      const all = getAllPlaces();
-      fitBoundsToItems(all, 12);
-      showToast(`已缩放至全部 ${all.length} 个地点`);
-    });
+    document.querySelectorAll("[data-view]").forEach(btn =>
+      btn.addEventListener("click", () => setMapView(btn.dataset.view)));
+
+    // 电脑上收起侧栏，全屏查看地图。
+    const sidebarToggle = document.getElementById("sidebar-toggle");
+    function setSidebarCollapsed(collapsed) {
+      document.getElementById("trip").classList.toggle("sidebar-collapsed", collapsed);
+      const label = collapsed ? "展开侧栏" : "收起侧栏";
+      sidebarToggle.textContent = collapsed ? "›" : "‹";
+      sidebarToggle.title = label;
+      sidebarToggle.setAttribute("aria-label", label);
+      preference("sidebar", collapsed ? "collapsed" : "open");
+      if (revision >= 0) map.invalidateSize();
+    }
+    sidebarToggle.addEventListener("click", () =>
+      setSidebarCollapsed(!document.getElementById("trip").classList.contains("sidebar-collapsed")));
+    setSidebarCollapsed(preference("sidebar") === "collapsed");
 
     document.getElementById("btn-focus-core").addEventListener("click", () => {
-      const b = APP_CONFIG.coreBounds; const core = getAllPlaces().filter((a) => a.lng > b.minLng && a.lng < b.maxLng && a.lat > b.minLat && a.lat < b.maxLat);
-      fitBoundsToItems(core.length > 0 ? core : getAllPlaces(), 13);
-      showToast(`已聚焦${APP_CONFIG.city}核心城区`);
+      map.closePopup();
+      if (fitPlanDay()) return;
+      const places = getMapPlaces();
+      if (!places.length) return showToast("地图上没有地点");
+      const shown = fitMostPlaces(places);
+      if (shown === places.length) return;
+      showToast(`已聚焦 ${shown} 个地点，另有 ${places.length - shown} 个较远`, {
+        label: "看全部", run: () => fitBoundsToItems(places, FOCUS_ZOOM)
+      });
     });
 
-    const mobileToggleBtn = document.getElementById("mobile-toggle-btn");
-    if (mobileToggleBtn) mobileToggleBtn.addEventListener("click", () => setMobileView(!state.mobileShowList));
-    const mobileOpenBtn = document.getElementById("mobile-drawer-open-btn");
-    if (mobileOpenBtn) mobileOpenBtn.addEventListener("click", () => setMobileView(true));
-    const drawerCloseBtn = document.getElementById("drawer-close-btn");
-    if (drawerCloseBtn) drawerCloseBtn.addEventListener("click", () => setMobileView(false));
-    const drawerBackdrop = document.getElementById("drawer-backdrop");
-    if (drawerBackdrop) drawerBackdrop.addEventListener("click", () => setMobileView(false));
+    // 手机上：点另一个标签只切换内容，面板高度不变；点当前标签则打开或收起面板。
+    document.querySelectorAll("[data-module]").forEach(btn =>
+      btn.addEventListener("click", () => {
+        if (state.module !== btn.dataset.module) return setModule(btn.dataset.module);
+        if (sheet.isMobile()) sheet.set(sheet.get() === "peek" ? "half" : "peek");
+      }));
+    // 日期标志和“计划”标签作用相同。
+    document.querySelector(".tab-date").addEventListener("click", () =>
+      document.querySelector('[data-module="plan"]').click());
+    // 搜索时展开面板，避免被键盘挡住。
+    searchInput.addEventListener("focus", () => { if (sheet.isMobile()) sheet.set("full"); });
+    setModule(preference("module") === "plan" ? "plan" : "places");
 
     window.addEventListener("resize", () => {
-      if (window.innerWidth >= 1024) {
-        document.getElementById("sidebar-panel").classList.remove("is-open");
-        if (drawerBackdrop) drawerBackdrop.classList.add("hidden");
-      }
       map.invalidateSize();
     });
 
     window.deletePlace = async function(id) {
       const p = getAllPlaces().find(p => p.id === id);
-      if (!p || !confirm("从大家的地图中删除「" + p.name + "」和对应打卡记录？")) return;
-      if (await changeTrip("remove",{id})) showToast("已删除「" + p.name + "」");
+      if (!p || !await changeTrip("remove",{id})) return;
+      showToast("已删除「" + p.name + "」", {
+        label: "撤销",
+        run: async () => { if (await changeTrip("undo_remove",{id})) showToast("已恢复「" + p.name + "」"); }
+      });
     };
 
     const editPlaceModal = document.getElementById("edit-place-modal");
@@ -1857,11 +1820,11 @@
     const editPlaceNote = document.getElementById("edit-place-note");
     const closeEditPlaceBtn = document.getElementById("close-edit-place-btn");
     const cancelEditPlaceBtn = document.getElementById("cancel-edit-place-btn");
-    let editingPlaceId = window.__editingPlaceId || null;
+    const iconPicker = createIconPicker(document.getElementById("edit-place-icon"));
+    let editingPlaceId = null;
 
     function closeEditPlace() {
       editingPlaceId = null;
-      window.__editingPlaceId = null;
       editPlaceModal.classList.add("hidden");
     }
 
@@ -1869,9 +1832,9 @@
       const item = getAllPlaces().find(p => p.id === id);
       if (!item) return;
       editingPlaceId = id;
-      window.__editingPlaceId = id;
       editPlaceName.value = item.name || "";
       editPlaceNote.value = item.note || "";
+      iconPicker.open(item);
       editPlaceModal.classList.remove("hidden");
       setTimeout(() => editPlaceName.focus(), 60);
     };
@@ -1892,153 +1855,10 @@
         return;
       }
       const id = editingPlaceId;
-      if (await changeTrip("edit", { id, name, note })) {
+      if (await changeTrip("edit", { id, name, note, icon: iconPicker.value() })) {
         closeEditPlace();
         showToast("地点信息已更新");
       }
-    });
-
-    // --- Shared daily plans ---
-    const planModal = document.getElementById("plan-modal");
-    const planDateInput = document.getElementById("plan-date-input");
-    const planList = document.getElementById("plan-list");
-    const planDayLabel = document.getElementById("plan-day-label");
-    const planDayCount = document.getElementById("plan-day-count");
-    const planReservedCount = document.getElementById("plan-reserved-count");
-    const planForm = document.getElementById("plan-form");
-    const planStartInput = document.getElementById("plan-start-input");
-    const planEndInput = document.getElementById("plan-end-input");
-    const planPlaceInput = document.getElementById("plan-place-input");
-    const planTitleInput = document.getElementById("plan-title-input");
-    const planStatusInput = document.getElementById("plan-status-input");
-    const planReservationInput = document.getElementById("plan-reservation-input");
-    const planNoteInput = document.getElementById("plan-note-input");
-    const planFormTitle = document.getElementById("plan-form-title");
-    const planCancelEditBtn = document.getElementById("plan-cancel-edit-btn");
-    let editingPlanId = null;
-    function localDateIso() {
-      const d = new Date();
-      const offset = d.getTimezoneOffset() * 60000;
-      return new Date(d.getTime() - offset).toISOString().slice(0, 10);
-    }
-    let planDate = localDateIso();
-
-    function planDateLabel(date) {
-      const d = new Date(`${date}T00:00:00`);
-      return `${d.getMonth() + 1}月${d.getDate()}日 周${"日一二三四五六"[d.getDay()]}`;
-    }
-    function planHeaderLabel(date) {
-      return date === localDateIso() ? `今天 · ${planDateLabel(date)}` : planDateLabel(date);
-    }
-    function resetPlanForm() {
-      editingPlanId = null;
-      planForm.reset();
-      planStatusInput.value = "none";
-      planFormTitle.textContent = "添加当天计划";
-      planCancelEditBtn.classList.add("hidden");
-    }
-    function populatePlanPlaces() {
-      const current = planPlaceInput.value;
-      planPlaceInput.innerHTML = '<option value="">自定义活动，不绑定地点</option>' +
-        getAllPlaces().map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
-      if ([...planPlaceInput.options].some(o => o.value === current)) planPlaceInput.value = current;
-    }
-    function planDisplayName(item) {
-      if (item.title) return item.title;
-      if (item.placeId) return getAllPlaces().find(p => p.id === item.placeId)?.name || "地点已删除";
-      return "未命名活动";
-    }
-    function renderPlans() {
-      if (!planList) return;
-      const rows = sharedPlans.filter(p => p.date === planDate).sort((a,b) => {
-        const ta = a.start || "99:99", tb = b.start || "99:99";
-        return ta.localeCompare(tb) || planDisplayName(a).localeCompare(planDisplayName(b), "zh-CN");
-      });
-      if (planDayLabel) planDayLabel.textContent = planHeaderLabel(planDate);
-      if (planDayCount) planDayCount.textContent = String(rows.length);
-      if (planReservedCount) planReservedCount.textContent = String(rows.filter(p => p.reservationStatus === "reserved").length);
-      planList.innerHTML = rows.length ? rows.map(p => {
-        const time = p.start ? `${p.start}${p.end ? `–${p.end}` : ""}` : "时间待定";
-        const status = p.reservationStatus === "reserved" ? "已预约" : p.reservationStatus === "pending" ? "待预约" : "无需预约";
-        const placeMissing = p.placeId && !getAllPlaces().some(x => x.id === p.placeId);
-        return `<article class="rounded-2xl border ${p.done ? "border-[#2A6F5E]/30 bg-[#F1F8F4]" : "border-[#E6E0D4] bg-white"} p-3">
-          <div class="flex items-start gap-3">
-            <button type="button" data-plan-toggle="${esc(p.id)}" class="mt-0.5 w-6 h-6 rounded-full border ${p.done ? "bg-[#2A6F5E] border-[#2A6F5E] text-white" : "border-[#CFC6B6] text-transparent"}">✓</button>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-start justify-between gap-2"><div><div class="text-[11px] text-[#5C6672]">${esc(time)}</div><div class="text-sm font-bold ${p.done ? "line-through text-[#5C6672]" : "text-[#1E242B]"}">${esc(planDisplayName(p))}</div></div><span class="shrink-0 text-[10px] px-2 py-1 rounded-full ${p.reservationStatus === "reserved" ? "bg-[#E8F4EE] text-[#2A6F5E]" : "bg-[#F7F5F0] text-[#5C6672]"}">${status}${p.reservationTime ? ` · ${esc(p.reservationTime)}` : ""}</span></div>
-              ${p.placeId ? `<div class="text-[11px] mt-1 ${placeMissing ? "text-amber-700" : "text-[#5C6672]"}">${placeMissing ? "地点已删除" : "已绑定地图地点"}</div>` : ""}
-              ${p.note ? `<div class="text-[11px] text-[#5C6672] mt-1 leading-relaxed">${esc(p.note)}</div>` : ""}
-              <div class="flex items-center gap-2 mt-2"><button type="button" data-plan-edit="${esc(p.id)}" class="text-[11px] font-semibold text-[#2867A8]">编辑</button><button type="button" data-plan-remove="${esc(p.id)}" class="text-[11px] font-semibold text-[#B83B2E]">删除</button></div>
-            </div>
-          </div>
-        </article>`;
-      }).join("") : `<div class="rounded-2xl border border-dashed border-[#D7D0C2] p-7 text-center text-[#5C6672]">${esc(planDateLabel(planDate))} 还没有安排</div>`;
-    }
-    window.openPlanModal = function openPlanModal() {
-      planDateInput.value = planDate;
-      populatePlanPlaces();
-      renderPlans();
-      planModal.classList.remove("hidden");
-      if (window.innerWidth < 1024) {
-        setMobileView(false);
-        planModal.scrollTop = 0;
-      }
-      if (window.innerWidth >= 1024) planModal.scrollIntoView({block:"nearest", inline:"nearest"});
-    }
-    function closePlanModal() {
-      planModal.classList.add("hidden");
-      resetPlanForm();
-      if (window.innerWidth < 1024) setMobileView(true);
-    }
-    function shiftPlanDate(days) {
-      const d = new Date(`${planDate}T00:00:00`);
-      d.setDate(d.getDate() + days);
-      planDate = d.toISOString().slice(0, 10);
-      planDateInput.value = planDate;
-      resetPlanForm();
-      renderPlans();
-    }
-    function editPlan(id) {
-      const p = sharedPlans.find(x => x.id === id);
-      if (!p) return;
-      editingPlanId = id;
-      planDate = p.date;
-      planDateInput.value = planDate;
-      populatePlanPlaces();
-      planStartInput.value = p.start || "";
-      planEndInput.value = p.end || "";
-      planPlaceInput.value = p.placeId || "";
-      planTitleInput.value = p.title || "";
-      planStatusInput.value = p.reservationStatus || "none";
-      planReservationInput.value = p.reservationTime || "";
-      planNoteInput.value = p.note || "";
-      planFormTitle.textContent = "编辑计划";
-      planCancelEditBtn.classList.remove("hidden");
-      renderPlans();
-    }
-    document.getElementById("open-plan-modal-btn").addEventListener("click", openPlanModal);
-    document.getElementById("close-plan-modal-btn").addEventListener("click", closePlanModal);
-    document.getElementById("plan-prev-day-btn").addEventListener("click", () => shiftPlanDate(-1));
-    document.getElementById("plan-next-day-btn").addEventListener("click", () => shiftPlanDate(1));
-    document.getElementById("plan-today-btn").addEventListener("click", () => { planDate = localDateIso(); planDateInput.value = planDate; resetPlanForm(); renderPlans(); });
-    planDateInput.addEventListener("change", () => { planDate = planDateInput.value || planDate; resetPlanForm(); renderPlans(); });
-    planCancelEditBtn.addEventListener("click", resetPlanForm);
-    planModal.addEventListener("click", e => { if (e.target === planModal) closePlanModal(); });
-    planList.addEventListener("click", async e => {
-      const toggle = e.target.closest("[data-plan-toggle]");
-      const edit = e.target.closest("[data-plan-edit]");
-      const remove = e.target.closest("[data-plan-remove]");
-      if (toggle) {
-        const p = sharedPlans.find(x => x.id === toggle.dataset.planToggle);
-        if (p && await changeTrip("plan_toggle", {planId:p.id, done:!p.done})) renderPlans();
-      } else if (edit) editPlan(edit.dataset.planEdit);
-      else if (remove && await changeTrip("plan_remove", {planId:remove.dataset.planRemove})) { resetPlanForm(); renderPlans(); }
-    });
-    planForm.addEventListener("submit", async e => {
-      e.preventDefault();
-      const payload = {id: editingPlanId || `plan_${Date.now()}_${Math.random().toString(36).slice(2,8)}`, date:planDate, start:planStartInput.value, end:planEndInput.value, placeId:planPlaceInput.value, title:planTitleInput.value.trim(), reservationStatus:planStatusInput.value, reservationTime:planReservationInput.value, note:planNoteInput.value.trim(), done: editingPlanId ? !!sharedPlans.find(x => x.id === editingPlanId)?.done : false};
-      const ok = await changeTrip(editingPlanId ? "plan_edit" : "plan_add", editingPlanId ? {plan:payload} : {plan:payload});
-      if (ok) { resetPlanForm(); renderPlans(); showToast("每日计划已同步"); }
     });
 
     // --- Zero-Form Amap POI 2.0 Search & Auto-Fetch ---
@@ -2129,9 +1949,9 @@
           const dist = b.distance ? `(${b.distance}m)` : "";
           parts.push(`公交 ${bName}站${dist}${routes ? `：${routes}` : ""}`);
         }
-        return parts.length > 0 ? parts.slice(0, 2).join(" / ") : "附近 1.5km 暂无地铁站，可用站内公交规划查询";
+        return parts.length > 0 ? parts.slice(0, 2).join(" / ") : "附近 1.5km 暂无地铁站，可用「公交路线」查询";
       } catch (e) {
-        return "可使用「公交规划」实时查询";
+        return "可用「公交路线」查询";
       }
     }
 
@@ -2164,12 +1984,11 @@
         || "暂未收录营业时间";
       const mondayClosed = /周一闭馆|周一休息|星期一闭馆/.test(openTime);
       const fullAddr = `${poi.pname || ""}${poi.cityname === poi.pname ? "" : poi.cityname || ""}${poi.adname || ""}${typeof poi.address === "string" ? poi.address : ""}` || "北京市";
-      const { category, icon } = classifyAmapPoi(poi.type, poi.name);
+      const category = classifyAmapPoi(poi.type);
       const subType = (poi.type || "").split(";").filter(Boolean).slice(-1)[0] || category;
 
       const newPlace = {
         id: "amap_" + (poi.id || Date.now()),
-        icon,
         name: poi.name,
         subLabel: `${subType} · ${category}`,
         category,
@@ -2184,7 +2003,7 @@
         isCustom: true
       };
 
-      if (!await changeTrip("add",{place:newPlace})) {
+      if (!await changeTrip("add",{place:{...newPlace, icon:iconKey(newPlace)}})) {
         btnEl.disabled=false;
         btnEl.textContent="＋ 添加";
         return;
@@ -2240,29 +2059,29 @@
         placeSearchStatus.textContent = `找到 ${pois.length} 个地点，点击「添加」加入共享地图：`;
         placeSearchResults.innerHTML = pois.map((poi, idx) => {
           const biz = poi.business || {};
-          const { category } = classifyAmapPoi(poi.type, poi.name);
+          const category = classifyAmapPoi(poi.type);
           const catColor = CATEGORY_COLORS[category] || "#64748B";
           const addr = `${poi.adname || ""} ${typeof poi.address === "string" ? poi.address : ""}`.trim();
           const openPreview = (typeof biz.opentime_today === "string" && biz.opentime_today)
             || (typeof biz.opentime_week === "string" && biz.opentime_week) || "";
           const ratingBadge = (biz.rating && typeof biz.rating === "string" && biz.rating !== "[]")
-            ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">★ ${esc(biz.rating)}</span>`
+            ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-warn text-warn border line-warn shrink-0">★ ${esc(biz.rating)}</span>`
             : "";
           return `
-            <div class="p-2.5 rounded-xl bg-[#F7F5F0] border border-[#E6E0D4] flex items-center justify-between gap-2.5">
+            <div class="p-2.5 rounded-xl bg-paper border line flex items-center justify-between gap-2.5">
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-xs font-bold text-[#1E242B] truncate">${esc(poi.name)}</span>
+                  <span class="text-xs font-bold text-ink truncate">${esc(poi.name)}</span>
                   <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full text-white shrink-0" style="background:${catColor};">${category}</span>
                   ${ratingBadge}
                 </div>
-                <div class="text-[11px] text-[#5C6672] truncate mt-0.5">${esc(addr || "北京市")}</div>
-                ${openPreview ? `<div class="text-[10px] text-[#2A6F5E] truncate mt-0.5">时间：${esc(openPreview)}</div>` : ""}
+                <div class="text-[11px] text-muted truncate mt-0.5">${esc(addr || "北京市")}</div>
+                ${openPreview ? `<div class="text-[10px] text-muted truncate mt-0.5">时间：${esc(openPreview)}</div>` : ""}
               </div>
               <button
                 type="button"
                 data-add-idx="${idx}"
-                class="instant-add-btn px-3 py-1.5 rounded-lg bg-[#B83B2E] hover:bg-[#9E3126] text-white text-[11px] font-semibold transition shrink-0"
+                class="instant-add-btn px-3 py-1.5 rounded-lg bg-accent hover-dim text-white text-[11px] font-semibold transition shrink-0"
               >
                 ＋ 添加
               </button>
@@ -2352,7 +2171,7 @@
       const prevO = defaultOriginId || routeOriginSel.value;
       const prevD = defaultDestId || routeDestSel.value;
       const gpsOpt = gpsOrigin ? '<option value="__gps__">我的位置（已定位）</option>' : "";
-      const options = places.map(p => `<option value="${p.id}">${p === hotel ? "当前酒店 · " : ""}${esc(p.name)}</option>`);
+      const options = places.map(p => `<option value="${p.id}">${p === hotel ? "共用酒店 · " : ""}${esc(p.name)}</option>`);
       routeDestSel.innerHTML = options.join("");
       routeOriginSel.innerHTML = options.slice(0, hotel ? 1 : 0).join("") + gpsOpt + options.slice(hotel ? 1 : 0).join("");
       if (prevO && Array.from(routeOriginSel.options).some((o) => o.value === prevO)) {
@@ -2382,7 +2201,7 @@
 
     window.openRouteTo = function (destId) {
       map.closePopup();
-      if (window.innerWidth < 1024) setMobileView(false);
+      sheet.set("peek");
       openRouteModal(destId);
     };
 
@@ -2485,7 +2304,7 @@
       });
 
       if (allPts.length >= 2) {
-        map.flyToBounds(L.latLngBounds(allPts), { padding: [60, 60], maxZoom: 15, duration: 0.7 });
+        flyToBounds(L.latLngBounds(allPts), 15);
       }
       activeRoutePillText.textContent = `${originPlace.name} → ${destPlace.name}（${summaryLabel}）`;
       activeRoutePill.classList.remove("hidden");
@@ -2528,20 +2347,20 @@
               const dep = bl.departure_stop ? bl.departure_stop.name : "";
               const arr = bl.arrival_stop ? bl.arrival_stop.name : "";
               const stopsCount = bl.via_num ? `（${bl.via_num}站）` : "";
-              steps.push(`<div>${formattedLine} <span class="text-[#5C6672]">${esc(dep)} → ${esc(arr)}${esc(stopsCount)}</span></div>`);
+              steps.push(`<div>${formattedLine} <span class="text-muted">${esc(dep)} → ${esc(arr)}${esc(stopsCount)}</span></div>`);
             }
           });
           return `
             <button
               type="button"
               data-plan-idx="${idx}"
-              class="transit-plan-btn w-full text-left p-3 rounded-xl border transition ${idx === 0 ? "bg-blue-50/60 border-[#1677FF]" : "bg-[#F7F5F0] border-[#E6E0D4] hover:bg-[#EFEBE2]"}"
+              class="transit-plan-btn w-full text-left p-3 rounded-xl border transition ${idx === 0 ? "bg-tint line-route" : "bg-paper line hover-soft"}"
             >
               <div class="flex items-center justify-between gap-2 mb-1.5">
-                <span class="font-bold text-[#1E242B]">方案 ${idx + 1} · 约 ${mins} 分钟</span>
-                <span class="text-[11px] font-medium text-[#5C6672]">步行 ${walkM} m · ${cost}</span>
+                <span class="font-bold text-ink">方案 ${idx + 1} · 约 ${mins} 分钟</span>
+                <span class="text-[11px] font-medium text-muted">步行 ${walkM} m · ${cost}</span>
               </div>
-              <div class="space-y-1 text-[11px] text-[#1E242B] leading-relaxed">
+              <div class="space-y-1 text-[11px] text-ink leading-relaxed">
                 ${steps.join("") || "步行直达"}
               </div>
             </button>
@@ -2558,10 +2377,10 @@
             const mins = Math.max(1, Math.round(Number(plan.duration || 0) / 60));
             drawTransitOnMap(plan, origin, dest, `约 ${mins} 分钟`);
             routeResults.querySelectorAll(".transit-plan-btn").forEach((b, bIdx) => {
-              b.classList.toggle("bg-blue-50/60", bIdx === idx);
-              b.classList.toggle("border-[#1677FF]", bIdx === idx);
-              b.classList.toggle("bg-[#F7F5F0]", bIdx !== idx);
-              b.classList.toggle("border-[#E6E0D4]", bIdx !== idx);
+              b.classList.toggle("bg-tint", bIdx === idx);
+              b.classList.toggle("line-route", bIdx === idx);
+              b.classList.toggle("bg-paper", bIdx !== idx);
+              b.classList.toggle("line", bIdx !== idx);
             });
             showToast(`已绘制方案 ${idx + 1}（约 ${mins} 分钟）`);
           });

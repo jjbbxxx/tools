@@ -1,0 +1,163 @@
+/* “地点”和“计划”是同级模块：电脑上共用侧栏，手机上是盖在地图上的底部面板。 */
+.module-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 10px 14px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; flex-shrink: 0; }
+.module-tabs button { min-height: 38px; border-radius: 9px; font-size: 14px; font-weight: 700; color: var(--ink-muted); }
+.module-tabs button[aria-pressed="true"] { background: var(--strong); color: #fff; }
+.module-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.plan-days { display: flex; gap: 8px; overflow-x: auto; padding: 4px 14px 10px; flex-shrink: 0; scrollbar-width: none; }
+.plan-days::-webkit-scrollbar { display: none; }
+.plan-days button { flex-shrink: 0; min-width: 78px; min-height: 50px; padding: 6px 10px; border-radius: 12px; text-align: left;
+  background: var(--surface); border: 1px solid var(--border); color: var(--ink); }
+.plan-days strong, .plan-days span { display: block; }
+.plan-days strong { font-size: 15px; line-height: 1.3; }
+.plan-days span { font-size: 11px; color: var(--ink-muted); }
+.plan-days button[aria-pressed="true"] { background: var(--strong); border-color: var(--strong); color: #fff; }
+.plan-days button[aria-pressed="true"] span { color: #d5dee6; }
+.plan-days .plan-add-day { border-style: dashed; background: transparent; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.plan-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px;
+  border-block: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+.plan-heading-tools { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.plan-heading h2 { font-size: 16px; font-weight: 700; }
+.plan-heading p { font-size: 12px; color: var(--ink-muted); }
+.plan-jump, .plan-form :is(input:not([type="radio"]), textarea) { width: 100%; min-height: 40px; padding: 8px 10px; font-size: 14px;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.plan-heading .plan-jump { width: auto; font-size: 13px; }
+
+/* iOS 的日期和时间控件默认按内容撑开，会超出容器，需要去掉原生外观。 */
+:is(.plan-form, .plan-heading) :is(input[type="date"], input[type="time"]) { appearance: none; -webkit-appearance: none; display: block;
+  box-sizing: border-box; min-width: 0; max-width: 100%; margin: 0; text-align: left; }
+.plan-form ::-webkit-date-and-time-value { margin: 0; text-align: left; }
+.plan-form fieldset { min-width: 0; }
+/* iOS 上未填的时间是一片空白，补一个提示。 */
+@supports (-webkit-touch-callout: none) {
+  .plan-form input[type="time"].is-empty::before { content: "不定"; color: var(--ink-muted); }
+}
+
+.plan-sections { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 20px; }
+.plan-section { padding: 8px 0; }
+.plan-section header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.plan-section h3 { font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+.plan-section header button { padding: 6px 8px; margin-right: -8px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--accent-text); }
+.plan-section ul { display: grid; gap: 8px; margin-top: 4px; }
+.plan-item { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; overflow: hidden; }
+.plan-item.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.plan-main { display: flex; gap: 11px; width: 100%; padding: 11px 12px 6px; text-align: left; color: var(--ink); }
+.plan-number { display: grid; place-items: center; width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; }
+.plan-number.is-pending { background: var(--pending); }
+.plan-number.is-empty { background: transparent; border: 2px solid var(--border); }
+.plan-body { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.plan-body strong { font-size: 15px; line-height: 1.35; }
+.plan-time { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-muted); }
+.plan-sub { font-size: 12px; line-height: 1.5; color: var(--ink-muted); }
+.plan-tag { padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--warn-bg); color: var(--warn-ink); }
+.plan-tag.is-reserved { background: var(--done-soft); color: var(--done-text); }
+.plan-item.is-done .plan-main { opacity: .6; }
+.plan-item.is-done strong { text-decoration: line-through; }
+.plan-actions { display: flex; align-items: center; padding: 0 6px 6px 43px; }
+.plan-actions button { min-height: 30px; padding: 4px 7px; border-radius: 7px; font-size: 12px; color: var(--ink-muted); }
+.plan-actions button:hover:not(:disabled), .plan-section header button:hover { background: var(--bg-paper); color: var(--ink); }
+.plan-actions [aria-pressed="true"] { color: var(--done-text); font-weight: 600; }
+.plan-spacer { flex: 1; }
+
+.plan-dialog { position: fixed; inset: 0; z-index: 720; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.4); }
+.plan-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; overflow-x: hidden; width: 100%; max-width: 440px; max-height: 88dvh; overflow-y: auto; padding: 18px;
+  color: var(--ink); background: var(--bg-paper); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 24px 60px rgba(26,32,38,.25); }
+.plan-form h2 { font-size: 17px; font-weight: 700; }
+.plan-form label > span, .plan-form legend { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.plan-form label { min-width: 0; }
+.plan-form textarea { resize: vertical; }
+.plan-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.plan-periods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.plan-periods label { position: relative; }
+.plan-periods input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.plan-periods label > span { display: grid; place-items: center; min-height: 40px; margin: 0; font-size: 14px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.plan-periods input:checked + span { background: var(--strong); border-color: var(--strong); color: #fff; }
+.plan-periods input:focus-visible + span { outline: 3px solid rgba(40,103,168,.35); outline-offset: 2px; }
+.plan-periods input:disabled:not(:checked) + span { opacity: .4; }
+.plan-period-hint { margin-top: 6px; font-size: 12px; color: var(--ink-muted); }
+.plan-error { font-size: 13px; color: var(--cinnabar); }
+.plan-error:empty { display: none; }
+.plan-empty { padding: 4px 0 8px; font-size: 13px; color: var(--ink-muted); }
+.plan-dragging .plan-section ul:empty + .plan-empty { display: none; }
+.plan-handle { position: absolute; right: 4px; top: 50%; display: grid; place-items: center; width: 36px; height: 40px; margin-top: -24px;
+  border-radius: 8px; font-size: 18px; color: var(--ink-muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.plan-handle:hover { background: var(--soft); color: var(--ink); }
+.plan-item .plan-main { padding-right: 42px; }
+.plan-ghost { position: fixed; z-index: 9000; margin: 0; pointer-events: none; list-style: none; box-shadow: var(--shadow-large); rotate: 1deg; }
+.plan-item.is-dragging { opacity: .35; }
+.plan-drop { height: 4px; margin: -6px 0; border-radius: 4px; background: var(--accent); }
+.plan-dragging, .plan-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.plan-dragging .plan-section ul:empty { min-height: 34px; border: 2px dashed var(--border-strong); border-radius: 10px; }
+.plan-buttons { position: sticky; bottom: -18px; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -18px -18px; padding: 12px 18px;
+  background: var(--bg-paper); border-top: 1px solid var(--border); }
+.plan-buttons button { min-height: 40px; padding: 8px 18px; border-radius: 10px; font-size: 14px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); }
+.plan-buttons [type="submit"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.plan-buttons button:disabled { opacity: .5; }
+
+/* 地图显示范围切换和侧栏收起 */
+.map-switches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.map-switch { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+.map-switch button { min-height: 32px; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ink-muted); }
+.map-switch button:hover { background: var(--soft); }
+.map-switch button[aria-pressed="true"] { background: var(--strong); color: #fff; }
+.map-switch [data-view="day"][aria-pressed="true"] { background: var(--accent); }
+.map-btn { position: absolute; top: 12px; left: 12px; z-index: 400; display: grid; place-items: center; width: 38px; height: 42px; font-size: 22px;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
+.map-btn:hover { background: var(--soft); }
+@media (min-width: 1024px) { .sidebar-collapsed #sidebar-panel { display: none; } }
+@media (max-width: 1023px) { .map-btn { display: none; } }
+
+/* 地图上的当天行程 */
+.pin-stop { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 999px; background: var(--accent); color: #fff;
+  font: 700 13px/1 system-ui, sans-serif; border: 2.5px solid #fff; box-shadow: 0 3px 10px rgba(20,40,32,.4); }
+.pin-stop.is-pending { background: var(--pending); }
+.custom-pin-wrap.is-active .pin-stop { outline: 3px solid var(--ink); }
+.popup-plan-note { padding: 6px 10px; border-radius: 8px; font-weight: 600; background: var(--accent-soft); color: var(--accent-text); }
+#toast button { margin-left: 12px; padding: 4px 8px; border-radius: 7px; font-weight: 700; background: rgba(255,255,255,.18); }
+
+
+/* 小日历标志，显示正在看哪一天的计划，仅手机显示 */
+.tab-plan { display: flex; min-width: 0; }
+.tab-plan [data-module] { flex: 1; }
+.module-tabs .tab-date { display: none; }
+@media (min-width: 1024px) { #panel-progress { display: none; } }
+@media (max-width: 1023px) {
+  body textarea { font-size: 16px !important; }
+  .plan-form :is(input, select, textarea) { min-height: 44px; }
+
+  #sidebar-panel { inset: auto 0 0; width: 100%; padding-bottom: env(safe-area-inset-bottom); border: 0; border-radius: 18px 18px 0 0;
+    overflow: hidden; background: var(--surface); box-shadow: 0 -6px 24px rgba(0,0,0,.22); transition: height .28s cubic-bezier(.22,1,.36,1); }
+  #sidebar-panel.is-moving { transition: none; }
+  .module-tabs { order: -1; position: relative; margin: 0; padding: 18px 14px 10px; gap: 8px; border: 0; border-radius: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .module-tabs::before { content: ""; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 4px; background: var(--border-strong); }
+  .module-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; background: var(--bg-paper); }
+  /* 右半边：计划按钮，加上按钮外的日期标志 */
+  .tab-plan { gap: 8px; }
+  .module-tabs .tab-date { display: block; flex: none; width: 42px; height: 42px; padding: 0; overflow: hidden; border: 1px solid var(--border);
+    color: var(--ink); text-align: center; }
+  .tab-date b { display: block; font-size: 10px; line-height: 14px; font-weight: 700; background: var(--accent); color: #fff; }
+  .tab-date i { display: block; font-size: 17px; line-height: 26px; font-weight: 800; font-style: normal; }
+  .map-switch { display: none; }
+  .panel-top { order: 1; border: 0; border-top: 1px solid var(--border); }
+  #sidebar-panel:not([data-sheet="full"]) .panel-top { display: none; }
+
+  .module-panel { display: block; overflow-y: auto; overscroll-behavior: contain; background: var(--bg-paper); }
+  #cards-list, .plan-sections { overflow: visible; }
+  .plan-days { position: sticky; top: 0; z-index: 2; padding: 8px 14px; background: var(--bg-paper); }
+  .plan-days button { min-height: 44px; padding: 4px 10px; }
+  .plan-heading { padding: 6px 14px; }
+  .plan-heading .plan-jump { min-height: 36px; padding: 4px 8px; }
+  /* 只有选中的卡片展开详情和操作 */
+  .spot-card:not(.is-active) :is(.card-details, .card-actions), .plan-item:not(.is-active) .plan-actions { display: none; }
+  .plan-item:not(.is-active) .plan-main { padding-bottom: 11px; }
+  .plan-item:not(.is-active) .plan-handle { margin-top: -20px; }
+  .plan-actions button, .card-actions .ui-btn { min-height: 38px; }
+
+  #map .leaflet-control-zoom { display: none; }
+  #map .leaflet-bottom { bottom: var(--sheet-inset); }
+  #map-legend { bottom: calc(var(--sheet-inset) + 14px); }
+  #active-route-pill, #toast { bottom: calc(var(--sheet-inset) + 28px); }
+}

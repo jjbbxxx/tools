@@ -3,6 +3,7 @@
 const http = require('node:http');
 const {timingSafeEqual} = require('node:crypto');
 const {DatabaseSync} = require('node:sqlite');
+const {changePlans,normalizePlans} = require('./plans.js');
 const {TRIP_INVITE, AMAP_KEY, STATE_DIRECTORY, PORT = '3186'} = process.env;
 if (!TRIP_INVITE || !/^[\w-]{43}$/.test(TRIP_INVITE) || !AMAP_KEY || !STATE_DIRECTORY) throw Error('Missing travel configuration');
 const auth = Buffer.from('Bearer ' + TRIP_INVITE);
@@ -33,31 +34,22 @@ function place(p) {
   check(result.name);
   return result;
 }
-function plan(p) {
-  check(p && typeof p === 'object');
-  check(typeof p.id === 'string' && /^plan_[a-zA-Z0-9_-]{8,80}$/.test(p.id), '计划编号无效');
-  check(typeof p.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date), '日期格式无效');
-  for (const k of ['start','end','reservationTime']) {
-    check(p[k] === '' || (typeof p[k] === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(p[k])), '时间格式无效');
-  }
-  check(!p.placeId || typeof p.placeId === 'string', '地点格式无效');
-  for (const k of ['title','note']) check(typeof p[k] === 'string');
-  check(['reserved','pending','none'].includes(p.reservationStatus), '预约状态无效');
-  return {
-    id:p.id, date:p.date, start:p.start || '', end:p.end || '', placeId:p.placeId || '',
-    title:p.title.trim().slice(0,140), reservationStatus:p.reservationStatus,
-    reservationTime:p.reservationTime || '', note:p.note.trim().slice(0,300), done:!!p.done
-  };
+// 补齐旧数据缺少的字段。
+function load(data) {
+  const s=JSON.parse(data);
+  if (!s.overrides || typeof s.overrides !== 'object' || Array.isArray(s.overrides)) s.overrides={};
+  return {...s,plans:normalizePlans(s.plans),hotel:s.hotel||'',trash:s.trash||[]};
 }
+// 回收记录只供撤销删除使用，不发给页面。
+function view(rev,{trash,...s}) { return {rev,...s}; }
+const TRASH_LIMIT=20;
 // 每次只应用单个操作。整个读写段同步执行，删除、重置和恢复要求最新版本。
 function change(b) {
   const {rev,data}=read.get();
-  const s=JSON.parse(data);
-  if (!s.overrides || typeof s.overrides !== 'object' || Array.isArray(s.overrides)) s.overrides={};
-  if (!Array.isArray(s.plans)) s.plans=[];
+  const s=load(data);
   const id=b.id;
   const exists=defaults.has(id)?!s.deleted.includes(id):s.custom.some(p=>p.id===id);
-  if (['edit','remove','reset','restore','plan_add','plan_edit','plan_remove','plan_toggle'].includes(b.action)) check(rev===b.rev,'地图刚有更新，请确认后重试',409);
+  if (['edit','remove','reset','restore','plan_edit','plan_remove','plan_remove_day'].includes(b.action)) check(rev===b.rev,'地图刚有更新，请确认后重试',409);
   switch(b.action) {
     case 'add': {
       const p=place(b.place);
@@ -75,58 +67,57 @@ function change(b) {
       check(exists,'该地点已删除',409);
       check(typeof b.name==='string' && b.name.trim(),'地点名称不能为空');
       check(typeof b.note==='string','备注格式错误');
+      // 空字符串表示自动识别；旧页面不传图标，保留原来的选择。
+      check(b.icon===undefined || (typeof b.icon==='string' && /^[a-z-]{0,24}$/.test(b.icon)),'图标格式错误');
+      const icon=b.icon===undefined?{}:{iconChoice:b.icon};
       const name=b.name.trim().slice(0,140);
       const note=b.note.trim().slice(0,300);
       const duplicate=s.custom.some(p=>p.id!==id && p.name===name);
       check(!duplicate,'已有同名地点，请换一个名称',409);
-      if (defaults.has(id)) s.overrides[id]={...(s.overrides[id]||{}),name,note};
+      if (defaults.has(id)) s.overrides[id]={...(s.overrides[id]||{}),name,note,...icon};
       else {
-        const p=s.custom.find(x=>x.id===id);
-        p.name=name;
-        p.note=note;
+        s.custom=s.custom.map(p=>p.id===id?{...p,name,note,...icon}:p);
       }
       break;
     }
-    case 'remove':
+    case 'hotel':
+      check(id==='' || exists,'该地点已删除',409);
+      s.hotel=id; break;
+    case 'remove': {
       check(exists,'该地点已删除',409);
+      const index=s.custom.findIndex(p=>p.id===id);
+      const record={id,index,place:s.custom[index],override:s.overrides[id],visited:s.visited.includes(id),hotel:s.hotel===id};
+      s.trash=[...s.trash.filter(x=>x.id!==id),record].slice(-TRASH_LIMIT);
+      if (record.hotel) s.hotel='';
       if (defaults.has(id)) s.deleted.push(id);
       else s.custom=s.custom.filter(p=>p.id!==id);
       delete s.overrides[id];
       s.visited=s.visited.filter(x=>x!==id);
       break;
+    }
+    case 'undo_remove': {
+      const record=s.trash.find(x=>x.id===id);
+      check(record && !exists,'该地点已恢复或无法撤销',409);
+      if (record.place) {
+        check(!s.custom.some(p=>p.name===record.place.name),'已有同名地点，无法撤销',409);
+        check(s.custom.length<500,'地点数量已达上限');
+        s.custom=s.custom.toSpliced(record.index,0,record.place);
+      } else s.deleted=s.deleted.filter(x=>x!==id);
+      if (record.override) s.overrides[id]=record.override;
+      if (record.visited) s.visited=[...s.visited,id];
+      if (record.hotel && !s.hotel) s.hotel=id;
+      s.trash=s.trash.filter(x=>x.id!==id);
+      break;
+    }
     case 'reset': s.visited=[]; break;
     case 'restore': s.deleted=[]; break;
-    case 'plan_add': {
-      check(s.plans.length < 1000, '每日计划数量已达上限');
-      const p=plan(b.plan);
-      check(!s.plans.some(x=>x.id===p.id), '计划编号重复', 409);
-      s.plans.push(p);
-      break;
-    }
-    case 'plan_edit': {
-      const index=s.plans.findIndex(x=>x.id===b.plan?.id);
-      check(index>=0, '计划不存在', 409);
-      s.plans[index]=plan(b.plan);
-      break;
-    }
-    case 'plan_remove': {
-      check(typeof b.planId==='string', '计划编号无效');
-      const before=s.plans.length;
-      s.plans=s.plans.filter(x=>x.id!==b.planId);
-      check(s.plans.length!==before, '计划不存在', 409);
-      break;
-    }
-    case 'plan_toggle': {
-      check(typeof b.planId==='string' && typeof b.done==='boolean', '计划格式错误');
-      const p=s.plans.find(x=>x.id===b.planId);
-      check(p, '计划不存在', 409);
-      p.done=b.done;
-      break;
-    }
+    case 'plan_add': case 'plan_edit': case 'plan_remove': case 'plan_toggle': case 'plan_move':
+    case 'plan_remove_day': case 'plan_restore_day':
+      s.plans=changePlans(s.plans,b); break;
     default: check(false);
   }
   check(save.run(JSON.stringify(s),rev).changes===1,'请刷新重试',409);
-  return {rev:rev+1,...s};
+  return view(rev+1,s);
 }
 let requests=[];
 async function amap(b) {
@@ -187,10 +178,7 @@ http.createServer(async (req,res)=>{
       case '/api/travel/state': {
         const {rev,data}=read.get();
         if (b.rev===rev) return send(200,{rev});
-        const s=JSON.parse(data);
-        if (!s.overrides || typeof s.overrides !== 'object' || Array.isArray(s.overrides)) s.overrides={};
-        if (!Array.isArray(s.plans)) s.plans=[];
-        return send(200,{rev,...s});
+        return send(200,view(rev,load(data)));
       }
       case '/api/travel/change': return send(200,change(b));
       case '/api/travel/amap': return send(200,await amap(b));
