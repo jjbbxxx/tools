@@ -8,7 +8,7 @@ if (!TRIP_INVITE || !/^[\w-]{43}$/.test(TRIP_INVITE) || !AMAP_KEY || !STATE_DIRE
 const auth = Buffer.from('Bearer ' + TRIP_INVITE);
 const db = new DatabaseSync(STATE_DIRECTORY + '/trip.sqlite');
 db.exec(`CREATE TABLE IF NOT EXISTS trip(id INTEGER PRIMARY KEY CHECK(id=1), rev INTEGER, data TEXT);
-INSERT OR IGNORE INTO trip VALUES(1,0,'{"custom":[],"deleted":[],"visited":[]}')`);
+INSERT OR IGNORE INTO trip VALUES(1,0,'{"custom":[],"deleted":[],"visited":[],"overrides":{}}')`);
 const read = db.prepare('SELECT rev,data FROM trip WHERE id=1');
 const save = db.prepare('UPDATE trip SET data=?,rev=rev+1 WHERE id=1 AND rev=?');
 const defaults = new Set(['tiananmen','forbidden-city','temple-of-heaven','shichahai','beihai','798','namoc','wangfujing','sanlitun','shougang']);
@@ -29,6 +29,7 @@ function place(p) {
     check(typeof p[k]==='string');
     result[k]=p[k].trim().slice(0,k==='name'?140:700);
   }
+  result.note=typeof p.note==='string' ? p.note.trim().slice(0,300) : '';
   check(result.name);
   return result;
 }
@@ -36,9 +37,10 @@ function place(p) {
 function change(b) {
   const {rev,data}=read.get();
   const s=JSON.parse(data);
+  if (!s.overrides || typeof s.overrides !== 'object' || Array.isArray(s.overrides)) s.overrides={};
   const id=b.id;
   const exists=defaults.has(id)?!s.deleted.includes(id):s.custom.some(p=>p.id===id);
-  if (['remove','reset','restore'].includes(b.action)) check(rev===b.rev,'地图刚有更新，请确认后重试',409);
+  if (['edit','remove','reset','restore'].includes(b.action)) check(rev===b.rev,'地图刚有更新，请确认后重试',409);
   switch(b.action) {
     case 'add': {
       const p=place(b.place);
@@ -52,10 +54,27 @@ function change(b) {
       if (b.done && !s.visited.includes(id)) s.visited.push(id);
       if (!b.done) s.visited=s.visited.filter(x=>x!==id);
       break;
+    case 'edit': {
+      check(exists,'该地点已删除',409);
+      check(typeof b.name==='string' && b.name.trim(),'地点名称不能为空');
+      check(typeof b.note==='string','备注格式错误');
+      const name=b.name.trim().slice(0,140);
+      const note=b.note.trim().slice(0,300);
+      const duplicate=s.custom.some(p=>p.id!==id && p.name===name);
+      check(!duplicate,'已有同名地点，请换一个名称',409);
+      if (defaults.has(id)) s.overrides[id]={...(s.overrides[id]||{}),name,note};
+      else {
+        const p=s.custom.find(x=>x.id===id);
+        p.name=name;
+        p.note=note;
+      }
+      break;
+    }
     case 'remove':
       check(exists,'该地点已删除',409);
       if (defaults.has(id)) s.deleted.push(id);
       else s.custom=s.custom.filter(p=>p.id!==id);
+      delete s.overrides[id];
       s.visited=s.visited.filter(x=>x!==id);
       break;
     case 'reset': s.visited=[]; break;
@@ -123,7 +142,10 @@ http.createServer(async (req,res)=>{
     switch(req.url){
       case '/api/travel/state': {
         const {rev,data}=read.get();
-        return send(200,b.rev===rev?{rev}:{rev,...JSON.parse(data)});
+        if (b.rev===rev) return send(200,{rev});
+        const s=JSON.parse(data);
+        if (!s.overrides || typeof s.overrides !== 'object' || Array.isArray(s.overrides)) s.overrides={};
+        return send(200,{rev,...s});
       }
       case '/api/travel/change': return send(200,change(b));
       case '/api/travel/amap': return send(200,await amap(b));

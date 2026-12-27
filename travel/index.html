@@ -534,6 +534,35 @@
     </div>
   </div>
 
+  <div id="edit-place-modal" class="hidden fixed inset-0 z-[710] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[#E6E0D4] bg-[#F7F5F0]">
+        <div>
+          <h2 class="text-sm font-bold text-[#1E242B]">编辑地点</h2>
+          <p class="text-[11px] text-[#5C6672]">修改名称，或给这个地点留一段备注</p>
+        </div>
+        <button id="close-edit-place-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-[#ECE7DC] text-[#5C6672] hover:text-[#1E242B] flex items-center justify-center transition" aria-label="关闭">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="edit-place-form" class="p-4 space-y-3">
+        <label class="block text-[11px] font-semibold text-[#1E242B]">
+          地点名称
+          <input id="edit-place-name" maxlength="140" required class="mt-1 w-full px-3 py-2.5 text-sm bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2867A8]/20 focus:border-[#2867A8]" />
+        </label>
+        <label class="block text-[11px] font-semibold text-[#1E242B]">
+          备注
+          <textarea id="edit-place-note" maxlength="300" rows="4" placeholder="例如：已预约 12 月 30 日 09:30，南门入场" class="mt-1 w-full resize-y px-3 py-2.5 text-sm leading-relaxed bg-[#F7F5F0] border border-[#E6E0D4] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2867A8]/20 focus:border-[#2867A8]"></textarea>
+          <span class="mt-1 block text-[10px] font-normal text-[#8C959F]">备注留空即可清除，最多 300 字</span>
+        </label>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancel-edit-place-btn" type="button" class="px-4 py-2 rounded-xl border border-[#E6E0D4] bg-white hover:bg-[#F7F5F0] text-xs font-semibold text-[#1E242B] transition">取消</button>
+          <button id="save-edit-place-btn" type="submit" class="px-4 py-2 rounded-xl bg-[#2867A8] hover:bg-[#1F568D] text-white text-xs font-semibold transition">保存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- In-App Amap Public Transit Route Planner Modal -->
   <div id="route-modal" class="hidden fixed inset-0 z-[720] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
     <div class="bg-white w-full max-w-md rounded-2xl border border-[#E6E0D4] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
@@ -860,7 +889,7 @@
     const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
     const gate = document.getElementById("invite-gate");
     const gateHint = document.getElementById("invite-hint");
-    let customPlaces = [], deletedDefaultIds = new Set();
+    let customPlaces = [], deletedDefaultIds = new Set(), placeOverrides = {};
     let revision = -1, syncing = false, denied = false;
 
     function esc(value) {
@@ -897,6 +926,7 @@
       revision = data.rev;
       customPlaces = data.custom;
       deletedDefaultIds = new Set(data.deleted);
+      placeOverrides = data.overrides && typeof data.overrides === "object" ? data.overrides : {};
       state.visited = new Set(data.visited);
       refreshHotels();
       if (!getAllPlaces().some(p => p.id === state.activeId)) state.activeId = null;
@@ -945,7 +975,8 @@
     window.addEventListener("online", refreshTrip);
 
     function getAllPlaces() {
-      return [...ATTRACTIONS.filter((a) => !deletedDefaultIds.has(a.id)), ...customPlaces];
+      return [...ATTRACTIONS.filter((a) => !deletedDefaultIds.has(a.id)), ...customPlaces]
+        .map((place) => ({ ...place, ...(placeOverrides[place.id] || {}) }));
     }
 
     function badge(line) {
@@ -1030,7 +1061,7 @@
       return getAllPlaces().filter((item) => {
         if (state.selectedCategory !== "全部" && item.category !== state.selectedCategory) return false;
         if (q) {
-          const hay = `${item.name} ${item.subLabel || ""} ${item.category} ${item.address} ${item.metro} ${item.tip}`.toLowerCase();
+          const hay = `${item.name} ${item.subLabel || ""} ${item.category} ${item.address} ${item.metro} ${item.tip} ${item.note || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1071,6 +1102,7 @@
               <span>${formatMetroHtml(item.metro)}</span>
             </div>
             <div class="pt-1 border-t border-[#EEEAE0] text-[#475569]">${esc(item.tip)}</div>
+            ${item.note ? `<div class="rounded-lg bg-[#F7F5F0] border border-[#EEEAE0] px-2.5 py-2 text-[#5C6672]"><span class="font-semibold text-[#1E242B]">备注：</span>${esc(item.note)}</div>` : ""}
             <div class="pt-1.5 space-y-1.5">
               <div class="flex items-center gap-1.5">
                 <button
@@ -1096,6 +1128,13 @@
                   class="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition border ${isVisited ? 'bg-[#2A6F5E] text-white border-[#2A6F5E]' : 'bg-[#F7F5F0] text-[#1E242B] border-[#E6E0D4] hover:bg-[#ECE7DC]'}"
                 >
                   ${isVisited ? '✓ 已打卡' : '标记已打卡'}
+                </button>
+                <button
+                  type="button"
+                  onclick="window.editPlace('${item.id}')"
+                  class="py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-white border border-[#E6E0D4] text-[#2867A8] hover:bg-blue-50 transition"
+                >
+                  编辑
                 </button>
                 <button
                   type="button"
@@ -1462,6 +1501,14 @@
                     </button>
                     <button
                       type="button"
+                      data-edit-id="${item.id}"
+                      class="edit-place-btn text-[11px] text-[#2867A8] hover:bg-blue-50 px-1.5 py-1 rounded-lg transition"
+                      title="编辑名称和备注"
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
                       data-delete-id="${item.id}"
                       class="delete-custom-btn text-[11px] text-[#8C959F] hover:text-[#B83B2E] hover:bg-[#B83B2E]/10 px-1.5 py-1 rounded-lg transition"
                       title="删除此地点"
@@ -1482,6 +1529,7 @@
                   <div class="truncate"><span class="text-[#1E242B] font-medium">时间：</span>${esc(item.hours)}</div>
                   <div class="leading-relaxed"><span class="text-[#1E242B] font-medium">交通：</span>${formatMetroHtml(item.metro)}</div>
                   <div class="text-[#5C6672] leading-relaxed">${esc(item.tip)}</div>
+                  ${item.note ? `<div class="place-note mt-1.5 px-2.5 py-2 rounded-lg bg-[#F7F5F0] border border-[#EEEAE0] text-[#5C6672]"><span class="font-medium text-[#1E242B]">备注：</span>${esc(item.note)}</div>` : ""}
                 </div>
 
                 <div class="mt-2.5 flex items-center gap-1.5">
@@ -1508,7 +1556,7 @@
 
       listEl.querySelectorAll(".spot-card").forEach((card) => {
         card.addEventListener("click", (e) => {
-          if (e.target.closest(".visit-toggle-btn") || e.target.closest(".transit-link-btn") || e.target.closest(".delete-custom-btn") || e.target.closest(".card-route-btn")) return;
+          if (e.target.closest(".visit-toggle-btn") || e.target.closest(".transit-link-btn") || e.target.closest(".delete-custom-btn") || e.target.closest(".edit-place-btn") || e.target.closest(".card-route-btn")) return;
           focusAttraction(card.dataset.cardId);
         });
       });
@@ -1524,6 +1572,13 @@
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
           window.deletePlace(btn.dataset.deleteId);
+        });
+      });
+
+      listEl.querySelectorAll(".edit-place-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          window.editPlace(btn.dataset.editId);
         });
       });
 
@@ -1673,6 +1728,51 @@
       if (await changeTrip("remove",{id})) showToast("已删除「" + p.name + "」");
     };
 
+    const editPlaceModal = document.getElementById("edit-place-modal");
+    const editPlaceForm = document.getElementById("edit-place-form");
+    const editPlaceName = document.getElementById("edit-place-name");
+    const editPlaceNote = document.getElementById("edit-place-note");
+    const closeEditPlaceBtn = document.getElementById("close-edit-place-btn");
+    const cancelEditPlaceBtn = document.getElementById("cancel-edit-place-btn");
+    let editingPlaceId = null;
+
+    function closeEditPlace() {
+      editingPlaceId = null;
+      editPlaceModal.classList.add("hidden");
+    }
+
+    window.editPlace = function(id) {
+      const item = getAllPlaces().find(p => p.id === id);
+      if (!item) return;
+      editingPlaceId = id;
+      editPlaceName.value = item.name || "";
+      editPlaceNote.value = item.note || "";
+      editPlaceModal.classList.remove("hidden");
+      setTimeout(() => editPlaceName.focus(), 60);
+    };
+
+    closeEditPlaceBtn.addEventListener("click", closeEditPlace);
+    cancelEditPlaceBtn.addEventListener("click", closeEditPlace);
+    editPlaceModal.addEventListener("click", (e) => {
+      if (e.target === editPlaceModal) closeEditPlace();
+    });
+    editPlaceForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!editingPlaceId) return;
+      const name = editPlaceName.value.trim();
+      const note = editPlaceNote.value.trim();
+      if (!name) {
+        editPlaceName.focus();
+        showToast("地点名称不能为空");
+        return;
+      }
+      const id = editingPlaceId;
+      if (await changeTrip("edit", { id, name, note })) {
+        closeEditPlace();
+        showToast("地点信息已更新");
+      }
+    });
+
     // --- Zero-Form Amap POI 2.0 Search & Auto-Fetch ---
     const addModal = document.getElementById("add-place-modal");
     const openAddBtn = document.getElementById("open-add-modal-btn");
@@ -1811,6 +1911,7 @@
         hours: openTime,
         metro: metroText,
         mondayClosed,
+        note: "",
         tip: buildReservationAndIntro(poi, category),
         isCustom: true
       };
