@@ -1844,7 +1844,12 @@
     const planFormTitle = document.getElementById("plan-form-title");
     const planCancelEditBtn = document.getElementById("plan-cancel-edit-btn");
     let editingPlanId = null;
-    let planDate = new Date().toISOString().slice(0, 10);
+    function localDateIso() {
+      const d = new Date();
+      const offset = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - offset).toISOString().slice(0, 10);
+    }
+    let planDate = localDateIso();
 
     function planDateLabel(date) {
       const d = new Date(`${date}T00:00:00`);
@@ -1931,7 +1936,7 @@
     document.getElementById("close-plan-modal-btn").addEventListener("click", closePlanModal);
     document.getElementById("plan-prev-day-btn").addEventListener("click", () => shiftPlanDate(-1));
     document.getElementById("plan-next-day-btn").addEventListener("click", () => shiftPlanDate(1));
-    document.getElementById("plan-today-btn").addEventListener("click", () => { planDate = new Date().toISOString().slice(0, 10); planDateInput.value = planDate; resetPlanForm(); renderPlans(); });
+    document.getElementById("plan-today-btn").addEventListener("click", () => { planDate = localDateIso(); planDateInput.value = planDate; resetPlanForm(); renderPlans(); });
     planDateInput.addEventListener("change", () => { planDate = planDateInput.value || planDate; resetPlanForm(); renderPlans(); });
     planCancelEditBtn.addEventListener("click", resetPlanForm);
     planModal.addEventListener("click", e => { if (e.target === planModal) closePlanModal(); });
